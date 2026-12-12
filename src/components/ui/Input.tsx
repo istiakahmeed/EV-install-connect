@@ -1,0 +1,64 @@
+import * as React from "react";
+import { cn } from "@/lib/utils/cn";
+
+export interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {
+  label?: string;
+  hint?: string;
+  error?: string;
+}
+
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, label, hint, error, id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
+    const errorId = `${inputId}-error`;
+    const hintId = `${inputId}-hint`;
+
+    return (
+      <div className="w-full space-y-1.5">
+        {label ? (
+          <label
+            htmlFor={inputId}
+            className="block text-sm font-medium text-ink"
+          >
+            {label}
+            {props.required ? (
+              <span className="ml-0.5 text-brand" aria-hidden="true">
+                *
+              </span>
+            ) : null}
+          </label>
+        ) : null}
+        <input
+          ref={ref}
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={
+            error ? errorId : hint ? hintId : undefined
+          }
+          className={cn(
+            "block h-11 w-full rounded-md border bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition-colors",
+            error
+              ? "border-red-600 focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
+              : "border-border-strong hover:border-forest/50 focus:border-brand focus:ring-2 focus:ring-brand/20",
+            "focus:outline-none disabled:cursor-not-allowed disabled:bg-tint disabled:opacity-60",
+            className
+          )}
+          {...props}
+        />
+        {hint && !error ? (
+          <p id={hintId} className="text-xs text-muted">
+            {hint}
+          </p>
+        ) : null}
+        {error ? (
+          <p id={errorId} role="alert" className="text-xs font-medium text-red-700">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+);
+Input.displayName = "Input";

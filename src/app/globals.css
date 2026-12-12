@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Core user-specified brand palette */
+  --color-teal: #0ABAB5;
+  --color-teal-hover: #089E9A;
+  --color-aqua: #56DFCF;
+  --color-aqua-hover: #3FD4C3;
+  --color-mint: #ADEED9;
+  --color-blush: #FFEDF3;
+
+  /* Grounding obsidian-teal dark & accessible neutrals */
+  --color-obsidian: #051919;
+  --color-forest: #072E2D;
+  --color-forest-hover: #0B3D3B;
+  --color-brand: #088F8B;
+  --color-brand-hover: #067572;
+  --color-lime-accent: #56DFCF;
+  --color-lime-accent-hover: #3FD4C3;
+
+  --color-canvas: #FAFDFC;
+  --color-surface: #FFFFFF;
+  --color-ink: #0F2423;
+  --color-muted: #526A68;
+  --color-border: #DCEAE6;
+  --color-border-strong: #B8D4CD;
+  --color-tint: #ECF8F5;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Aceternity-inspired architectural grid & dot backgrounds */
+.bg-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(10, 186, 181, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 186, 181, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(86, 223, 207, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(86, 223, 207, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-dot-light {
+  background-image: radial-gradient(rgba(7, 46, 45, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-dot-dark {
+  background-image: radial-gradient(rgba(173, 238, 217, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Smooth infinite marquee for charger brands */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
