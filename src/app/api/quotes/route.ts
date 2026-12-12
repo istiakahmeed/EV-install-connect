@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { quoteRequestSchema } from "@/lib/validation/forms";
-import { matchInstallersForQuote } from "@/lib/data/repository";
-import { normalizeUkPostcode } from "@/lib/utils/postcode";
+import { scoreInstallersForQuote } from "@/lib/data/repository";
+import { getPrisma } from "@/lib/db/prisma";
+import {
+  extractPostcodeArea,
+  normalizeUkPostcode,
+} from "@/lib/utils/postcode";
 
-/**
- * In-memory duplicate enquiry guard (15-minute window) and auditable log.
- * In production, back this with PostgreSQL + Payload CMS collection.
- */
-const recentEnquiries = new Map<string, number>();
 const DUPLICATE_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
@@ -37,12 +36,21 @@ export async function POST(request: Request) {
       });
     }
 
+    const prisma = getPrisma();
     const normalizedPostcode = normalizeUkPostcode(data.postcode);
+    const postcodeArea = extractPostcodeArea(normalizedPostcode);
     const dedupeKey = `${data.email.toLowerCase()}|${normalizedPostcode}|${data.installationType}`;
-    const now = Date.now();
-    const lastSeen = recentEnquiries.get(dedupeKey);
+    const windowStart = new Date(Date.now() - DUPLICATE_WINDOW_MS);
 
-    if (lastSeen && now - lastSeen < DUPLICATE_WINDOW_MS) {
+    const existingRecent = await prisma.quoteRequest.findFirst({
+      where: {
+        dedupeKey,
+        createdAt: { gte: windowStart },
+      },
+      select: { id: true, referenceId: true },
+    });
+
+    if (existingRecent) {
       return NextResponse.json(
         {
           ok: false,
@@ -54,9 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
-    recentEnquiries.set(dedupeKey, now);
-
-    const matched = await matchInstallersForQuote({
+    const scoredMatches = await scoreInstallersForQuote({
       postcode: normalizedPostcode,
       installationType: data.installationType,
       preferredBrand: data.preferredBrand,
@@ -65,26 +71,57 @@ export async function POST(request: Request) {
 
     const referenceId = `EVQ-${Date.now().toString(36).toUpperCase()}`;
 
+    const created = await prisma.quoteRequest.create({
+      data: {
+        referenceId,
+        postcode: normalizedPostcode,
+        postcodeArea,
+        propertyType: data.propertyType,
+        installationType: data.installationType,
+        preferredBrand: data.preferredBrand,
+        alreadyOwnsCharger: data.alreadyOwnsCharger,
+        parkingSituation: data.parkingSituation,
+        timeframe: data.timeframe,
+        projectNotes: data.projectNotes ?? null,
+        fullName: data.fullName,
+        email: data.email.toLowerCase(),
+        phone: data.phone,
+        preferredInstallerSlug: data.preferredInstallerSlug ?? null,
+        privacyConsent: data.privacyConsent,
+        marketingOptIn: data.marketingOptIn ?? false,
+        dedupeKey,
+        status: scoredMatches.length > 0 ? "matched" : "new",
+        matches: {
+          create: scoredMatches.map((entry) => ({
+            installerId: entry.installer.id,
+            matchScore: entry.score,
+          })),
+        },
+      },
+    });
+
     return NextResponse.json(
       {
         ok: true,
-        referenceId,
-        postcode: normalizedPostcode,
-        submittedAt: new Date(now).toISOString(),
+        referenceId: created.referenceId,
+        postcode: created.postcode,
+        submittedAt: created.createdAt.toISOString(),
         auditNote:
-          "Enquiry validated, consent recorded, and matched against installer coverage criteria. No personal data is dispatched in demonstration mode.",
-        matchedInstallers: matched.map((item) => ({
-          slug: item.slug,
-          name: item.name,
-          cityName: item.cityName,
-          isDemoRecord: item.isDemoRecord,
+          "Enquiry validated, persisted to SQLite/D1 via Prisma, consent recorded, and matched against installer coverage criteria.",
+        matchedInstallers: scoredMatches.map(({ installer, score }) => ({
+          slug: installer.slug,
+          name: installer.name,
+          cityName: installer.cityName,
+          isDemoRecord: installer.isDemoRecord,
           certificationVerified:
-            item.verification.certificationIndependentlyVerified,
+            installer.verification.certificationIndependentlyVerified,
+          matchScore: score,
         })),
       },
       { status: 201 }
     );
-  } catch {
+  } catch (error) {
+    console.error("[POST /api/quotes]", error);
     return NextResponse.json(
       {
         ok: false,

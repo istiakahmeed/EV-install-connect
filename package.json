@@ -2,15 +2,28 @@
   "name": "evinstallconnect",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "db:d1:export-seed": "tsx prisma/export-d1-seed.ts",
+    "db:d1:migrate:local": "cf d1 migrations apply 11111111-1111-4111-8111-111111111111 --local --dir prisma/migrations --pattern 'prisma/migrations/*/migration.sql'",
+    "db:d1:migrate:remote": "sh -c 'cf d1 migrations apply \"${CLOUDFLARE_D1_DATABASE_ID:?Set CLOUDFLARE_D1_DATABASE_ID}\" --dir prisma/migrations --pattern \"prisma/migrations/*/migration.sql\"'"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-d1": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
     "framer-motion": "^12.6.0",
     "lucide-react": "^0.487.0",
     "next": "^15.3.0",
@@ -22,12 +35,16 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.1.0",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "cf": "1.1.0",
     "eslint": "^9.24.0",
     "eslint-config-next": "^15.3.0",
+    "prisma": "7.10.1",
     "tailwindcss": "^4.1.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.3"
   }
 }

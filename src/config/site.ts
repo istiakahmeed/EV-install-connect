@@ -52,6 +52,7 @@ export const siteConfig = {
       { label: "About EVInstallConnect", href: "/about" },
       { label: "For installers", href: "/for-installers" },
       { label: "Request a quote", href: "/request-a-quote" },
+      { label: "Admin console", href: "/admin" },
       { label: "Contact", href: "/contact" },
       { label: "Privacy policy", href: "/privacy" },
       { label: "Terms of use", href: "/terms" },

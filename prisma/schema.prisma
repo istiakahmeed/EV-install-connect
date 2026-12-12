@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model City {
+  slug                    String      @id
+  name                    String
+  region                  String
+  country                 String
+  postcodeAreasJson       String
+  dnoName                 String
+  dnoNote                 String
+  h1                      String
+  metaTitle               String
+  metaDescription         String
+  intro                   String
+  localConsiderationsJson String
+  customerGuidanceJson    String
+  nearbyCitySlugsJson     String
+  faqsJson                String
+  minInstallersForIndex   Int         @default(2)
+  lastReviewedAt          String
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+  installers              Installer[]
+}
+
+model Installer {
+  id                                 String          @id
+  slug                               String          @unique
+  name                               String
+  isDemoRecord                       Boolean         @default(false)
+  monogram                           String
+  shortDescription                   String
+  description                        String
+  citySlug                           String
+  cityName                           String
+  region                             String
+  postcodeAreasJson                  String
+  serviceAreasJson                   String
+  segmentsJson                       String
+  servicesJson                       String
+  chargerBrandsJson                  String
+  companyClaimed                     Boolean         @default(false)
+  companyRegistrationChecked         Boolean         @default(false)
+  certificationIndependentlyVerified Boolean         @default(false)
+  contactDetailsConfirmed            Boolean         @default(false)
+  lastVerifiedAt                     String?
+  registrationNote                   String
+  websiteUrl                         String?
+  phoneDisplay                       String?
+  emailDisplay                       String?
+  openingHoursVerified               Boolean         @default(false)
+  openingHoursSummary                String?
+  isSponsored                        Boolean         @default(false)
+  lastUpdatedAt                      String
+  createdAt                          DateTime        @default(now())
+  updatedAt                          DateTime        @updatedAt
+  city                               City            @relation(fields: [citySlug], references: [slug], onDelete: Restrict)
+  certifications                     Certification[]
+  reviews                            Review[]
+  quoteMatches                       QuoteMatch[]
+  claims                             BusinessClaim[]
+
+  @@index([citySlug])
+  @@index([certificationIndependentlyVerified])
+}
+
+model Certification {
+  id                String    @id @default(cuid())
+  installerId       String
+  code              String
+  label             String
+  issuingBody       String
+  verificationState String
+  verifiedAt        String?
+  installer         Installer @relation(fields: [installerId], references: [id], onDelete: Cascade)
+
+  @@index([installerId])
+}
+
+model Review {
+  id          String    @id @default(cuid())
+  installerId String
+  authorName  String
+  source      String
+  rating      Int
+  comment     String
+  publishedAt String
+  installer   Installer @relation(fields: [installerId], references: [id], onDelete: Cascade)
+
+  @@index([installerId])
+}
+
+model QuoteRequest {
+  id                     String       @id @default(cuid())
+  referenceId            String       @unique
+  postcode               String
+  postcodeArea           String?
+  propertyType           String
+  installationType       String
+  preferredBrand         String
+  alreadyOwnsCharger     String
+  parkingSituation       String
+  timeframe              String
+  projectNotes           String?
+  fullName               String
+  email                  String
+  phone                  String
+  preferredInstallerSlug String?
+  privacyConsent         Boolean      @default(true)
+  marketingOptIn         Boolean      @default(false)
+  dedupeKey              String
+  status                 String       @default("new")
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+  matches                QuoteMatch[]
+
+  @@index([dedupeKey, createdAt])
+  @@index([status, createdAt])
+}
+
+model QuoteMatch {
+  id             String       @id @default(cuid())
+  quoteRequestId String
+  installerId    String
+  matchScore     Int
+  createdAt      DateTime     @default(now())
+  quoteRequest   QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  installer      Installer    @relation(fields: [installerId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteRequestId, installerId])
+  @@index([installerId])
+}
+
+model BusinessRegistration {
+  id                       String   @id @default(cuid())
+  referenceId              String   @unique
+  companyName              String
+  contactName              String
+  email                    String
+  phone                    String
+  city                     String
+  postcodeAreas            String
+  schemeMembership         String
+  schemeRegistrationNumber String?
+  ozevAuthorised           String
+  segments                 String
+  websiteUrl               String?
+  status                   String   @default("pending")
+  reviewNotes              String?
+  approvedInstallerSlug    String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model BusinessClaim {
+  id               String     @id @default(cuid())
+  referenceId      String     @unique
+  installerId      String?
+  installerSlug    String
+  claimantName     String
+  roleInCompany    String
+  businessEmail    String
+  verificationNote String
+  status           String     @default("pending")
+  reviewNotes      String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  installer        Installer? @relation(fields: [installerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([installerSlug])
+}

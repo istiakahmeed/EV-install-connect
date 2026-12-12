@@ -67,7 +67,7 @@ export default async function HomePage() {
       getAllGuides(),
     ]);
 
-  const suggestions = getSearchSuggestionsData();
+  const suggestions = getSearchSuggestionsData(allCities);
   const dnoLookup = allCities.map((c) => ({
     slug: c.slug,
     name: c.name,

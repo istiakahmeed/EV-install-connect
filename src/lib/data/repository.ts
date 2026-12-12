@@ -1,7 +1,11 @@
-import { DEMO_INSTALLERS } from "@/lib/data/installers";
-import { UK_CITIES } from "@/lib/data/locations";
 import { EDITORIAL_GUIDES } from "@/lib/data/guides";
+import { UK_CITIES } from "@/lib/data/locations";
 import { CHARGER_BRANDS, SERVICE_CATEGORIES } from "@/lib/data/catalog";
+import { getPrisma } from "@/lib/db/prisma";
+import {
+  mapCityRowToLocation,
+  mapInstallerRowToRecord,
+} from "@/lib/db/mappers";
 import { extractPostcodeArea } from "@/lib/utils/postcode";
 import type {
   ChargerBrandSlug,
@@ -13,40 +17,83 @@ import type {
 import type { CityLocation } from "@/types/location";
 import type { GuideArticle } from "@/types/guide";
 
+const CITY_DISPLAY_ORDER = new Map(
+  UK_CITIES.map((city, idx) => [city.slug, idx])
+);
+
+const INSTALLER_INCLUDE = {
+  certifications: true,
+  reviews: true,
+} as const;
+
 /**
- * Decoupled repository layer.
- * In production, swap these functions to query PostgreSQL / Payload CMS
- * without modifying any UI component or page contract.
+ * Prisma-backed repository layer.
+ * Runs against local SQLite (`@prisma/adapter-better-sqlite3`) in local dev
+ * and Cloudflare D1 (`@prisma/adapter-d1`) in Cloudflare Workers / D1 HTTP mode.
  */
 
 export async function getAllInstallers(): Promise<InstallerRecord[]> {
-  return DEMO_INSTALLERS;
+  const prisma = getPrisma();
+  const rows = await prisma.installer.findMany({
+    include: INSTALLER_INCLUDE,
+    orderBy: [
+      { certificationIndependentlyVerified: "desc" },
+      { lastUpdatedAt: "desc" },
+      { name: "asc" },
+    ],
+  });
+  return rows.map(mapInstallerRowToRecord);
 }
 
 export async function getSponsoredInstallers(): Promise<InstallerRecord[]> {
-  return DEMO_INSTALLERS.filter((installer) => installer.isSponsored);
+  const prisma = getPrisma();
+  const rows = await prisma.installer.findMany({
+    where: { isSponsored: true },
+    include: INSTALLER_INCLUDE,
+    orderBy: { lastUpdatedAt: "desc" },
+  });
+  return rows.map(mapInstallerRowToRecord);
 }
 
 export async function getInstallerBySlug(
   slug: string
 ): Promise<InstallerRecord | null> {
-  return DEMO_INSTALLERS.find((i) => i.slug === slug) ?? null;
+  const prisma = getPrisma();
+  const row = await prisma.installer.findUnique({
+    where: { slug },
+    include: INSTALLER_INCLUDE,
+  });
+  return row ? mapInstallerRowToRecord(row) : null;
 }
 
 export async function getRelatedInstallers(
   installer: InstallerRecord,
   limit = 3
 ): Promise<InstallerRecord[]> {
-  const sameCity = DEMO_INSTALLERS.filter(
-    (item) => item.id !== installer.id && item.citySlug === installer.citySlug
-  );
-  const sameRegion = DEMO_INSTALLERS.filter(
-    (item) =>
-      item.id !== installer.id &&
-      item.citySlug !== installer.citySlug &&
-      item.region === installer.region
-  );
-  return [...sameCity, ...sameRegion].slice(0, limit);
+  const prisma = getPrisma();
+  const [sameCity, sameRegion] = await Promise.all([
+    prisma.installer.findMany({
+      where: {
+        id: { not: installer.id },
+        citySlug: installer.citySlug,
+      },
+      include: INSTALLER_INCLUDE,
+      take: limit,
+    }),
+    prisma.installer.findMany({
+      where: {
+        id: { not: installer.id },
+        citySlug: { not: installer.citySlug },
+        region: installer.region,
+      },
+      include: INSTALLER_INCLUDE,
+      take: limit,
+    }),
+  ]);
+
+  return [...sameCity, ...sameRegion]
+    .slice(0, limit)
+    .map(mapInstallerRowToRecord);
 }
 
 function verificationScore(installer: InstallerRecord): number {
@@ -73,15 +120,19 @@ export async function searchInstallers(
     pageSize = 9,
   } = params;
 
+  const prisma = getPrisma();
+  const rows = await prisma.installer.findMany({
+    where: {
+      ...(city ? { citySlug: city.toLowerCase() } : {}),
+      ...(verifiedOnly ? { certificationIndependentlyVerified: true } : {}),
+    },
+    include: INSTALLER_INCLUDE,
+  });
+
+  let results = rows.map(mapInstallerRowToRecord);
+
   const trimmedQuery = query.trim().toLowerCase();
   const postcodeArea = extractPostcodeArea(query);
-
-  let results = [...DEMO_INSTALLERS];
-
-  if (city) {
-    const cityLower = city.toLowerCase();
-    results = results.filter((item) => item.citySlug === cityLower);
-  }
 
   if (service) {
     results = results.filter((item) =>
@@ -97,12 +148,6 @@ export async function searchInstallers(
 
   if (segment) {
     results = results.filter((item) => item.segments.includes(segment));
-  }
-
-  if (verifiedOnly) {
-    results = results.filter(
-      (item) => item.verification.certificationIndependentlyVerified
-    );
   }
 
   if (trimmedQuery) {
@@ -138,12 +183,6 @@ export async function searchInstallers(
     if (sort === "recently_updated") {
       return b.lastUpdatedAt.localeCompare(a.lastUpdatedAt);
     }
-    if (sort === "verified_first") {
-      const diff = verificationScore(b) - verificationScore(a);
-      if (diff !== 0) return diff;
-      return b.lastUpdatedAt.localeCompare(a.lastUpdatedAt);
-    }
-    // Relevance: verified first, then updated date
     const diff = verificationScore(b) - verificationScore(a);
     if (diff !== 0) return diff;
     return b.lastUpdatedAt.localeCompare(a.lastUpdatedAt);
@@ -165,43 +204,82 @@ export async function searchInstallers(
 }
 
 export async function getAllCities(): Promise<CityLocation[]> {
-  return UK_CITIES;
+  const prisma = getPrisma();
+  const rows = await prisma.city.findMany();
+  return rows
+    .map(mapCityRowToLocation)
+    .sort((a, b) => {
+      const orderA = CITY_DISPLAY_ORDER.get(a.slug) ?? 999;
+      const orderB = CITY_DISPLAY_ORDER.get(b.slug) ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.name.localeCompare(b.name);
+    });
 }
 
-export async function getCityBySlug(slug: string): Promise<CityLocation | null> {
-  return UK_CITIES.find((c) => c.slug === slug.toLowerCase()) ?? null;
+export async function getCityBySlug(
+  slug: string
+): Promise<CityLocation | null> {
+  const prisma = getPrisma();
+  const row = await prisma.city.findUnique({
+    where: { slug: slug.toLowerCase() },
+  });
+  return row ? mapCityRowToLocation(row) : null;
 }
 
 export async function getInstallersForCity(
   citySlug: string
 ): Promise<InstallerRecord[]> {
-  return DEMO_INSTALLERS.filter((i) => i.citySlug === citySlug.toLowerCase());
+  const prisma = getPrisma();
+  const rows = await prisma.installer.findMany({
+    where: { citySlug: citySlug.toLowerCase() },
+    include: INSTALLER_INCLUDE,
+    orderBy: [
+      { certificationIndependentlyVerified: "desc" },
+      { lastUpdatedAt: "desc" },
+    ],
+  });
+  return rows.map(mapInstallerRowToRecord);
 }
 
 export async function isCityIndexable(city: CityLocation): Promise<boolean> {
-  const installers = await getInstallersForCity(city.slug);
-  return installers.length >= city.minInstallersForIndex;
+  const prisma = getPrisma();
+  const count = await prisma.installer.count({
+    where: { citySlug: city.slug },
+  });
+  return count >= city.minInstallersForIndex;
 }
 
 export async function getIndexableCities(): Promise<
   Array<{ city: CityLocation; installerCount: number }>
 > {
-  const entries = await Promise.all(
-    UK_CITIES.map(async (city) => {
-      const installers = await getInstallersForCity(city.slug);
-      return { city, installerCount: installers.length };
-    })
-  );
-  return entries.filter(
-    (entry) => entry.installerCount >= entry.city.minInstallersForIndex
-  );
+  const prisma = getPrisma();
+  const rows = await prisma.city.findMany({
+    include: {
+      _count: { select: { installers: true } },
+    },
+  });
+
+  return rows
+    .map((row) => ({
+      city: mapCityRowToLocation(row),
+      installerCount: row._count.installers,
+    }))
+    .filter((entry) => entry.installerCount >= entry.city.minInstallersForIndex)
+    .sort((a, b) => {
+      const orderA = CITY_DISPLAY_ORDER.get(a.city.slug) ?? 999;
+      const orderB = CITY_DISPLAY_ORDER.get(b.city.slug) ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.city.name.localeCompare(b.city.name);
+    });
 }
 
 export async function getAllGuides(): Promise<GuideArticle[]> {
   return EDITORIAL_GUIDES;
 }
 
-export async function getGuideBySlug(slug: string): Promise<GuideArticle | null> {
+export async function getGuideBySlug(
+  slug: string
+): Promise<GuideArticle | null> {
   return EDITORIAL_GUIDES.find((g) => g.slug === slug) ?? null;
 }
 
@@ -212,15 +290,21 @@ export interface QuoteMatchInput {
   preferredInstallerSlug?: string;
 }
 
-export async function matchInstallersForQuote(
+export interface ScoredInstallerMatch {
+  installer: InstallerRecord;
+  score: number;
+}
+
+export async function scoreInstallersForQuote(
   input: QuoteMatchInput
-): Promise<InstallerRecord[]> {
+): Promise<ScoredInstallerMatch[]> {
+  const allInstallers = await getAllInstallers();
   const area = extractPostcodeArea(input.postcode);
   const isCommercial =
     input.installationType === "workplace-commercial" ||
     input.installationType === "fleet-depot";
 
-  const scored = DEMO_INSTALLERS.map((installer) => {
+  const scored = allInstallers.map((installer) => {
     let score = 0;
     if (
       input.preferredInstallerSlug &&
@@ -258,13 +342,19 @@ export async function matchInstallersForQuote(
   return scored
     .filter((entry) => entry.score >= 15)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((entry) => entry.installer);
+    .slice(0, 3);
 }
 
-export function getSearchSuggestionsData() {
+export async function matchInstallersForQuote(
+  input: QuoteMatchInput
+): Promise<InstallerRecord[]> {
+  const scored = await scoreInstallersForQuote(input);
+  return scored.map((entry) => entry.installer);
+}
+
+export function getSearchSuggestionsData(cities: CityLocation[] = UK_CITIES) {
   return {
-    cities: UK_CITIES.map((c) => ({
+    cities: cities.map((c) => ({
       slug: c.slug,
       name: c.name,
       region: c.region,

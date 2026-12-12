@@ -9,10 +9,10 @@
 <p>
   <img src="https://img.shields.io/badge/Next.js-15-051919?style=for-the-badge&logo=next.js&logoColor=56DFCF" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/React-19-072E2D?style=for-the-badge&logo=react&logoColor=56DFCF" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-5.8-0ABAB5?style=for-the-badge&logo=typescript&logoColor=FFFFFF" alt="TypeScript 5.8" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-088F8B?style=for-the-badge&logo=tailwindcss&logoColor=FFFFFF" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Framer_Motion-12-051919?style=for-the-badge&logo=framer&logoColor=ADEED9" alt="Framer Motion" />
-  <img src="https://img.shields.io/badge/Zod-3-072E2D?style=for-the-badge&logo=zod&logoColor=56DFCF" alt="Zod" />
+  <img src="https://img.shields.io/badge/Prisma-7-051919?style=for-the-badge&logo=prisma&logoColor=56DFCF" alt="Prisma 7" />
+  <img src="https://img.shields.io/badge/SQLite_%2F_Cloudflare_D1-0ABAB5?style=for-the-badge&logo=cloudflare&logoColor=FFFFFF" alt="SQLite / Cloudflare D1" />
+  <img src="https://img.shields.io/badge/TypeScript-5.8-088F8B?style=for-the-badge&logo=typescript&logoColor=FFFFFF" alt="TypeScript 5.8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-072E2D?style=for-the-badge&logo=tailwindcss&logoColor=ADEED9" alt="Tailwind CSS v4" />
 </p>
 
 <br />
@@ -57,8 +57,10 @@
 </table>
 
 <details>
-  <summary><strong>Preview: Multi-Step UK Quote Request & Postcode Matching Flow</strong></summary>
+  <summary><strong>Preview: Operations &amp; Verification Console (/admin) &amp; Quote Flow</strong></summary>
   <br />
+  <img src="./docs/screenshots/admin-console.png" alt="EVInstallConnect Admin Operations and Verification Console backed by Prisma SQLite and Cloudflare D1" width="100%" />
+  <br /><br />
   <img src="./docs/screenshots/quote-request.png" alt="Multi-step EV charger quote request form" width="100%" />
 </details>
 
@@ -66,7 +68,7 @@
 
 ## System Architecture
 
-All pages and API route handlers read through a decoupled repository boundary (`src/lib/data/repository.ts`), making it straightforward to replace the demonstration dataset with PostgreSQL or Payload CMS without modifying UI components.
+All pages and API route handlers read and write through **Prisma 7** (`src/lib/db/prisma.ts`) behind a decoupled repository boundary (`src/lib/data/repository.ts`). The client automatically targets **local SQLite** (`@prisma/adapter-better-sqlite3`) during local development and **Cloudflare D1** (`@prisma/adapter-d1`) in Cloudflare Workers or D1 HTTP mode.
 
 ```mermaid
 flowchart LR
@@ -75,18 +77,20 @@ flowchart LR
         Dir["Directory & City Hubs (SSG)"]
         Profile["Installer Profiles & Guides"]
         Forms["Quote, Register & Claim Forms"]
+        Admin["/admin Operations Console"]
     end
 
     subgraph API["Route Handlers + Zod Validation"]
         QApi["POST /api/quotes"]
         RApi["POST /api/installers/register"]
         CApi["POST /api/installers/claim"]
+        AdminApi["GET/PATCH /api/admin/*"]
     end
 
-    subgraph Data["Decoupled Repository Layer"]
-        Repo["repository.ts"]
-        Demo["Demo Seed Data (15 Installers / 7 Cities / 5 Guides)"]
-        Prod["Production Target (PostgreSQL / Payload CMS)"]
+    subgraph Data["Prisma 7 Dual-Runtime Layer"]
+        Repo["repository.ts + getPrisma()"]
+        SQLite["Local SQLite (prisma/dev.db)"]
+        D1["Cloudflare D1 (@prisma/adapter-d1)"]
     end
 
     Home --> Repo
@@ -95,9 +99,13 @@ flowchart LR
     Forms --> QApi
     Forms --> RApi
     Forms --> CApi
+    Admin --> AdminApi
     QApi --> Repo
-    Repo --> Demo
-    Repo -. "Swap implementation" .-> Prod
+    RApi --> Repo
+    CApi --> Repo
+    AdminApi --> Repo
+    Repo --> SQLite
+    Repo -. "Cloudflare Workers / D1 HTTP" .-> D1
 ```
 
 ---
@@ -199,31 +207,57 @@ src/
 - **Node.js** `20+` (recommended `22 LTS`)
 - **pnpm** `9+` (`corepack enable` or `npm i -g pnpm`)
 
-### Run Locally
+### Run Locally (Prisma + SQLite)
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/khalidumar29/EV-install-connect.git
 cd EV-install-connect
 
-# 2. Install dependencies
-pnpm install
+# 2. Configure local environment
+cp .env.example .env
 
-# 3. Start the development server
+# 3. Install dependencies, run Prisma migration & seed SQLite
+pnpm install
+pnpm db:migrate
+pnpm db:seed
+
+# 4. Start the development server
 pnpm dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) to explore the app.
+Visit [http://localhost:3000](http://localhost:3000) for the main directory and [http://localhost:3000/admin](http://localhost:3000/admin) for the Operations & Verification Console.
+
+### Cloudflare D1 & Workers Setup
+
+`cloudflare.config.ts` declares the `DB` D1 binding, `nodejs_compat`, and Workers Logs + Traces observability. Prisma migrations under `prisma/migrations/*/migration.sql` apply directly to Cloudflare D1:
+
+```bash
+# Export portable SQLite/D1 seed SQL
+pnpm db:d1:export-seed
+
+# Apply Prisma migrations to local Cloudflare D1 simulation
+pnpm db:d1:migrate:local
+
+# Apply Prisma migrations to a remote Cloudflare D1 database (set CLOUDFLARE_D1_DATABASE_ID)
+pnpm db:d1:migrate:remote
+```
 
 ### Available Scripts
 
 | Command | Description |
 | --- | --- |
 | `pnpm dev` | Starts the Next.js development server on `localhost:3000` |
-| `pnpm build` | Builds the production bundle and prerenders all 45 static pages |
+| `pnpm build` | Runs `prisma generate` and builds the production bundle |
 | `pnpm start` | Serves the production build |
 | `pnpm typecheck` | Runs strict TypeScript type checking (`tsc --noEmit`) |
 | `pnpm lint` | Runs ESLint with Next.js Core Web Vitals rules |
+| `pnpm db:migrate` | Runs Prisma SQLite migrations locally (`prisma/dev.db`) |
+| `pnpm db:seed` | Seeds 7 UK cities, 15 installers, and 21 certifications |
+| `pnpm db:studio` | Opens Prisma Studio to inspect SQLite records |
+| `pnpm db:d1:export-seed` | Generates `prisma/seed.sql` for Cloudflare D1 |
+| `pnpm db:d1:migrate:local` | Applies Prisma SQL migrations to local Cloudflare D1 simulation |
+| `pnpm db:d1:migrate:remote` | Applies Prisma SQL migrations to remote Cloudflare D1 |
 
 ---
 

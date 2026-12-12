@@ -1,0 +1,210 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { verifyAdminAccess } from "@/lib/auth/admin";
+import { getPrisma } from "@/lib/db/prisma";
+
+const reviewRegistrationSchema = z.object({
+  status: z.enum(["approved", "rejected", "pending"]),
+  reviewNotes: z.string().trim().max(500).optional(),
+});
+
+function toSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+function toMonogram(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => /[a-z0-9]/i.test(w));
+  const first = words[0]?.[0];
+  const second = words[1]?.[0];
+  if (first && second) {
+    return `${first}${second}`.toUpperCase();
+  }
+  return name.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "EV";
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const denied = verifyAdminAccess(request);
+  if (denied) return denied;
+
+  try {
+    const { id } = await context.params;
+    const body: unknown = await request.json();
+    const parsed = reviewRegistrationSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid registration review payload." },
+        { status: 400 }
+      );
+    }
+
+    const prisma = getPrisma();
+    const existing = await prisma.businessRegistration.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { ok: false, error: "Registration record not found." },
+        { status: 404 }
+      );
+    }
+
+    let approvedInstallerSlug = existing.approvedInstallerSlug;
+
+    if (parsed.data.status === "approved" && !approvedInstallerSlug) {
+      const cities = await prisma.city.findMany();
+      const matchedCity =
+        cities.find(
+          (c) =>
+            c.name.toLowerCase() === existing.city.trim().toLowerCase() ||
+            c.slug === existing.city.trim().toLowerCase()
+        ) ?? cities[0];
+
+      if (matchedCity) {
+        const baseSlug = toSlug(existing.companyName) || `installer-${Date.now()}`;
+        const existingSlug = await prisma.installer.findUnique({
+          where: { slug: baseSlug },
+          select: { id: true },
+        });
+        const finalSlug = existingSlug
+          ? `${baseSlug}-${Date.now().toString(36).slice(-4)}`
+          : baseSlug;
+
+        const postcodeAreas = existing.postcodeAreas
+          .split(/[,;\s]+/)
+          .map((p) => p.trim().toUpperCase())
+          .filter(Boolean);
+
+        const segments =
+          existing.segments === "both"
+            ? ["residential", "commercial"]
+            : [existing.segments];
+
+        const services =
+          existing.segments === "commercial"
+            ? ["workplace-commercial-charging", "load-management-upgrades"]
+            : [
+                "home-ev-charger-installation",
+                ...(existing.segments === "both"
+                  ? ["workplace-commercial-charging"]
+                  : []),
+              ];
+
+        const today = new Date().toISOString().slice(0, 10);
+        const installerId = `inst-${Date.now().toString(36)}`;
+
+        const certsToCreate: Array<{
+          code: string;
+          label: string;
+          issuingBody: string;
+          verificationState: string;
+          verifiedAt: string | null;
+        }> = [];
+
+        if (
+          existing.schemeMembership !== "NONE" &&
+          existing.schemeMembership !== "OTHER"
+        ) {
+          certsToCreate.push({
+            code: existing.schemeMembership,
+            label: `${existing.schemeMembership} Registered Installer`,
+            issuingBody: existing.schemeMembership,
+            verificationState: "self_declared",
+            verifiedAt: null,
+          });
+        }
+
+        if (existing.ozevAuthorised === "yes") {
+          certsToCreate.push({
+            code: "OZEV",
+            label: "OZEV Authorised Installer",
+            issuingBody: "Office for Zero Emission Vehicles",
+            verificationState: "self_declared",
+            verifiedAt: null,
+          });
+        }
+
+        await prisma.installer.create({
+          data: {
+            id: installerId,
+            slug: finalSlug,
+            name: existing.companyName,
+            isDemoRecord: false,
+            monogram: toMonogram(existing.companyName),
+            shortDescription: `UK EV charger installation contractor based in ${existing.city}, covering ${postcodeAreas.join(", ") || matchedCity.name}.`,
+            description: `${existing.companyName} applied through EVInstallConnect and was approved for directory publication. Electrical scheme memberships can be independently verified from the admin console.`,
+            citySlug: matchedCity.slug,
+            cityName: matchedCity.name,
+            region: matchedCity.region,
+            postcodeAreasJson: JSON.stringify(
+              postcodeAreas.length > 0
+                ? postcodeAreas
+                : [matchedCity.name.slice(0, 2).toUpperCase()]
+            ),
+            serviceAreasJson: JSON.stringify([existing.city, matchedCity.region]),
+            segmentsJson: JSON.stringify(segments),
+            servicesJson: JSON.stringify(services),
+            chargerBrandsJson: JSON.stringify(["ohme", "hypervolt", "myenergi-zappi"]),
+            companyClaimed: true,
+            companyRegistrationChecked: false,
+            certificationIndependentlyVerified: false,
+            contactDetailsConfirmed: true,
+            lastVerifiedAt: null,
+            registrationNote: existing.schemeRegistrationNumber
+              ? `Submitted scheme reference: ${existing.schemeRegistrationNumber}`
+              : "Approved via contractor onboarding queue; independent scheme check pending.",
+            websiteUrl: existing.websiteUrl,
+            phoneDisplay: existing.phone,
+            emailDisplay: existing.email,
+            openingHoursVerified: false,
+            openingHoursSummary: null,
+            isSponsored: false,
+            lastUpdatedAt: today,
+            certifications: {
+              create: certsToCreate,
+            },
+          },
+        });
+
+        approvedInstallerSlug = finalSlug;
+      }
+    }
+
+    const updated = await prisma.businessRegistration.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        reviewNotes: parsed.data.reviewNotes ?? existing.reviewNotes,
+        approvedInstallerSlug,
+      },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/installers");
+    revalidatePath("/ev-charger-installers");
+
+    return NextResponse.json({
+      ok: true,
+      registration: updated,
+      approvedInstallerSlug,
+    });
+  } catch (error) {
+    console.error("[PATCH /api/admin/registrations/[id]]", error);
+    return NextResponse.json(
+      { ok: false, error: "Unable to update registration status." },
+      { status: 500 }
+    );
+  }
+}
