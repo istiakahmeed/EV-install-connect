@@ -2,9 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { siteConfig } from "@/config/site";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
-import { DemoNotice } from "@/components/layout/DemoNotice";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { MotionProvider } from "@/components/ui/MotionProvider";
 import { CompareProvider } from "@/components/directory/CompareProvider";
 
@@ -69,12 +67,7 @@ export default function RootLayout({
         </a>
         <MotionProvider>
           <CompareProvider>
-            <DemoNotice />
-            <Header />
-            <main id="main-content" className="flex-1">
-              {children}
-            </main>
-            <Footer />
+            <SiteChrome>{children}</SiteChrome>
           </CompareProvider>
         </MotionProvider>
       </body>
