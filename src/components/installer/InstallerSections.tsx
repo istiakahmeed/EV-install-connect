@@ -1,10 +1,15 @@
-import { CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Check,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import type { InstallerRecord } from "@/types/installer";
 import { getBrandBySlug, getServiceBySlug } from "@/lib/data/catalog";
 import { formatIsoDateUk } from "@/lib/utils/postcode";
 import { VerificationBadge } from "@/components/directory/VerificationBadge";
 import { CompareToggleButton } from "@/components/directory/CompareToggleButton";
-import { ButtonLink } from "@/components/ui/Button";
 
 export function ServicesList({ installer }: { installer: InstallerRecord }) {
   const services = installer.services
@@ -17,23 +22,24 @@ export function ServicesList({ installer }: { installer: InstallerRecord }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-border bg-white p-6">
-        <h2 className="text-lg font-semibold text-forest">
+      <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
+        <h2 className="text-xl font-bold tracking-tight text-obsidian">
           Installation services offered
         </h2>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
           {services.map((service) => (
             <li
               key={service.slug}
-              className="flex items-start gap-2.5 rounded-md border border-border bg-canvas p-3.5"
+              className="flex items-start gap-3 rounded-2xl border border-border bg-canvas p-4"
             >
-              <CheckCircle2
-                className="mt-0.5 h-4 w-4 shrink-0 text-brand"
-                aria-hidden="true"
-              />
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-obsidian text-aqua">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
               <div>
-                <p className="text-sm font-medium text-forest">{service.name}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                <p className="text-sm font-bold text-obsidian">
+                  {service.name}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   {service.description}
                 </p>
               </div>
@@ -42,18 +48,19 @@ export function ServicesList({ installer }: { installer: InstallerRecord }) {
         </ul>
       </section>
 
-      <section className="rounded-lg border border-border bg-white p-6">
-        <h2 className="text-lg font-semibold text-forest">
+      <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
+        <h2 className="text-xl font-bold tracking-tight text-obsidian">
           Supported EV charger brands
         </h2>
         <div className="mt-4 flex flex-wrap gap-2">
           {brands.map((brand) => (
-            <span
+            <Link
               key={brand.slug}
-              className="rounded-md border border-border bg-canvas px-3 py-1.5 text-sm font-medium text-forest"
+              href={`/installers?brand=${brand.slug}`}
+              className="rounded-full bg-mint/65 px-4 py-1.5 text-xs font-bold text-obsidian transition-colors hover:bg-mint"
             >
               {brand.name}
-            </span>
+            </Link>
           ))}
         </div>
       </section>
@@ -67,26 +74,25 @@ export function CertificationsSection({
   installer: InstallerRecord;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-white p-6">
+    <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold text-forest">
-          Verification &amp; certifications
+        <h2 className="text-xl font-bold tracking-tight text-obsidian">
+          Four-part verification &amp; schemes
         </h2>
         {installer.verification.lastVerifiedAt ? (
-          <p className="text-xs text-muted tabular-nums">
-            Last verified{" "}
-            {formatIsoDateUk(installer.verification.lastVerifiedAt)}
+          <p className="text-xs font-semibold text-muted tabular-nums">
+            Verified {formatIsoDateUk(installer.verification.lastVerifiedAt)}
           </p>
         ) : null}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-5">
         <VerificationBadge verification={installer.verification} />
       </div>
 
-      <div className="mt-6 border-t border-border pt-5">
-        <h3 className="text-sm font-semibold text-forest">
-          Listed qualifications
+      <div className="mt-6 border-t border-border pt-6">
+        <h3 className="text-sm font-bold text-obsidian">
+          Electrical registers &amp; authorisations
         </h3>
         <ul className="mt-3 space-y-2.5">
           {installer.certifications.map((cert) => {
@@ -94,12 +100,12 @@ export function CertificationsSection({
             return (
               <li
                 key={`${cert.code}-${cert.label}`}
-                className="flex items-start justify-between gap-4 rounded-md border border-border bg-canvas px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-canvas px-4 py-3.5 text-sm"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-3">
                   {verified ? (
                     <ShieldCheck
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-teal"
                       aria-hidden="true"
                     />
                   ) : (
@@ -109,12 +115,18 @@ export function CertificationsSection({
                     />
                   )}
                   <div>
-                    <p className="font-medium text-forest">{cert.label}</p>
+                    <p className="font-bold text-obsidian">{cert.label}</p>
                     <p className="text-xs text-muted">{cert.issuingBody}</p>
                   </div>
                 </div>
-                <span className="shrink-0 text-xs font-medium text-muted">
-                  {verified ? "Independently verified" : "Self-declared"}
+                <span
+                  className={
+                    verified
+                      ? "rounded-full bg-mint px-3 py-1 text-xs font-bold text-obsidian"
+                      : "rounded-full bg-blush px-3 py-1 text-xs font-bold text-obsidian"
+                  }
+                >
+                  {verified ? "Register verified" : "Self-declared"}
                 </span>
               </li>
             );
@@ -135,18 +147,18 @@ export function ServiceAreasSection({
   installer: InstallerRecord;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-white p-6">
-      <h2 className="text-lg font-semibold text-forest">
+    <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
+      <h2 className="text-xl font-bold tracking-tight text-obsidian">
         Service areas &amp; postcode coverage
       </h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-5 grid gap-6 sm:grid-cols-2">
         <div>
-          <h3 className="text-xs font-medium text-muted">Areas covered</h3>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
+          <h3 className="text-xs font-bold text-muted">Towns &amp; boroughs</h3>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
             {installer.serviceAreas.map((area) => (
               <li
                 key={area}
-                className="rounded-md border border-border bg-canvas px-2.5 py-1 text-xs font-medium text-ink"
+                className="rounded-full border border-border bg-canvas px-3 py-1 text-xs font-semibold text-obsidian"
               >
                 {area}
               </li>
@@ -154,12 +166,12 @@ export function ServiceAreasSection({
           </ul>
         </div>
         <div>
-          <h3 className="text-xs font-medium text-muted">Postcode prefixes</h3>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
+          <h3 className="text-xs font-bold text-muted">Postcode prefixes</h3>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
             {installer.postcodeAreas.map((pc) => (
               <li
                 key={pc}
-                className="rounded-md border border-border bg-canvas px-2.5 py-1 text-xs font-medium text-forest tabular-nums"
+                className="rounded-lg border border-border bg-canvas px-2.5 py-1 text-xs font-bold text-obsidian tabular-nums"
               >
                 {pc}
               </li>
@@ -174,64 +186,80 @@ export function ServiceAreasSection({
 export function ContactPanel({ installer }: { installer: InstallerRecord }) {
   return (
     <aside className="space-y-4">
-      <div className="rounded-lg border border-border bg-white p-6">
-        <h2 className="text-base font-semibold text-forest">
+      {/* Luminous #ADEED9 Mint Quote Invitation Poster */}
+      <div className="rounded-[26px] bg-mint p-7 text-obsidian">
+        <h2 className="text-xl font-bold tracking-tight text-obsidian">
           Request an installation quote
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          Share your postcode, property setup, and preferred charger. Your
-          enquiry is checked against coverage and matched transparently.
+        <p className="mt-2 text-xs leading-relaxed text-obsidian/80 sm:text-sm">
+          Share your UK postcode, parking setup, and preferred charger—matched
+          directly with no obligation.
         </p>
+
         <div className="mt-5 space-y-2.5">
-          <ButtonLink
+          <Link
             href={`/request-a-quote?installer=${installer.slug}`}
-            variant="primary"
-            size="md"
-            className="w-full"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-obsidian px-6 text-sm font-bold text-white transition-colors hover:bg-forest"
           >
-            Request quote
-          </ButtonLink>
-          <CompareToggleButton installer={installer} className="w-full" />
+            <span>Request free quote</span>
+            <ArrowUpRight className="h-4 w-4 text-aqua" aria-hidden="true" />
+          </Link>
+          <CompareToggleButton
+            installer={installer}
+            className="h-11 w-full bg-white/85 hover:bg-white"
+          />
         </div>
 
-        <dl className="mt-6 space-y-3 border-t border-border pt-5 text-sm">
+        <dl className="mt-6 space-y-3 border-t border-obsidian/15 pt-5 text-xs sm:text-sm">
           <div>
-            <dt className="text-xs text-muted">Base location</dt>
-            <dd className="font-medium text-forest">
+            <dt className="text-xs font-semibold text-obsidian/65">
+              Base location
+            </dt>
+            <dd className="font-bold text-obsidian">
               {installer.cityName}, {installer.region}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted">Customer types</dt>
-            <dd className="capitalize text-ink">
+            <dt className="text-xs font-semibold text-obsidian/65">
+              Customer sectors
+            </dt>
+            <dd className="font-semibold capitalize text-obsidian">
               {installer.segments.join(" & ")}
             </dd>
           </div>
           {installer.openingHours ? (
             <div>
-              <dt className="text-xs text-muted">Opening hours</dt>
-              <dd className="text-ink">{installer.openingHours.summary}</dd>
+              <dt className="text-xs font-semibold text-obsidian/65">
+                Opening hours
+              </dt>
+              <dd className="font-medium text-obsidian">
+                {installer.openingHours.summary}
+              </dd>
             </div>
           ) : null}
           {installer.contact.websiteUrl ? (
             <div>
-              <dt className="text-xs text-muted">Website</dt>
+              <dt className="text-xs font-semibold text-obsidian/65">
+                Website
+              </dt>
               <dd>
                 <a
                   href={installer.contact.websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-brand underline underline-offset-2 hover:text-forest"
+                  className="font-bold text-obsidian underline underline-offset-4"
                 >
-                  Visit website
+                  Visit company website &nearr;
                 </a>
               </dd>
             </div>
           ) : (
             <div>
-              <dt className="text-xs text-muted">Direct contact details</dt>
-              <dd className="text-xs text-muted">
-                Demonstration listing — real verified profiles display confirmed
+              <dt className="text-xs font-semibold text-obsidian/65">
+                Direct contact
+              </dt>
+              <dd className="text-xs text-obsidian/75">
+                Demonstration record — live verified profiles display confirmed
                 business contact channels.
               </dd>
             </div>
@@ -239,23 +267,22 @@ export function ContactPanel({ installer }: { installer: InstallerRecord }) {
         </dl>
       </div>
 
-      <div className="rounded-lg border border-border bg-canvas p-5">
-        <h3 className="text-sm font-semibold text-forest">
-          Is this your business?
+      {/* Warm #FFEDF3 Blush Business Ownership Claim Card */}
+      <div className="rounded-[24px] bg-blush p-6 text-obsidian">
+        <h3 className="text-base font-bold text-obsidian">
+          Is this your electrical business?
         </h3>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">
-          Claim or update this profile to verify your electrical scheme
-          membership and manage coverage areas.
+        <p className="mt-1.5 text-xs leading-relaxed text-obsidian/75">
+          Claim this profile to verify your NICEIC, NAPIT, or OZEV registration
+          and manage postcode coverage.
         </p>
-        <div className="mt-3.5">
-          <ButtonLink
+        <div className="mt-4">
+          <Link
             href={`/for-installers?claim=${installer.slug}#claim`}
-            variant="outline"
-            size="sm"
-            className="w-full"
+            className="inline-flex h-10 w-full items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-obsidian transition-colors hover:bg-obsidian hover:text-white"
           >
             Claim this profile
-          </ButtonLink>
+          </Link>
         </div>
       </div>
     </aside>

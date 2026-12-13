@@ -31,11 +31,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label ? (
           <label
             htmlFor={selectId}
-            className="block text-sm font-medium text-ink"
+            className="block text-xs font-bold text-obsidian"
           >
             {label}
             {props.required ? (
-              <span className="ml-0.5 text-brand" aria-hidden="true">
+              <span className="ml-0.5 text-teal" aria-hidden="true">
                 *
               </span>
             ) : null}
@@ -48,10 +48,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? errorId : hint ? hintId : undefined}
             className={cn(
-              "block h-11 w-full appearance-none rounded-md border bg-white pl-3.5 pr-10 text-sm text-ink transition-colors",
+              "block h-12 w-full appearance-none rounded-xl border bg-white pl-4 pr-10 text-sm font-medium text-obsidian transition-colors cursor-pointer",
               error
                 ? "border-red-600 focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
-                : "border-border-strong hover:border-forest/50 focus:border-brand focus:ring-2 focus:ring-brand/20",
+                : "border-border-strong hover:border-obsidian/45 focus:border-obsidian focus:ring-2 focus:ring-teal/20",
               "focus:outline-none disabled:cursor-not-allowed disabled:bg-tint disabled:opacity-60",
               className
             )}
@@ -65,7 +65,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             ))}
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
             aria-hidden="true"
           />
         </div>
@@ -75,7 +75,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} role="alert" className="text-xs font-medium text-red-700">
+          <p
+            id={errorId}
+            role="alert"
+            className="text-xs font-semibold text-red-700"
+          >
             {error}
           </p>
         ) : null}

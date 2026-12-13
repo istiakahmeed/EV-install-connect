@@ -2,135 +2,109 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Building2,
-  Check,
-  Home,
-  KeyRound,
-  Sun,
-} from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowUpRight, Building2, Home, KeyRound, Sun } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 type ScenarioKey = "home" | "flat" | "solar" | "workplace";
+type CableDistanceKey = "near" | "standard" | "long";
 
 interface ScenarioSpec {
   id: ScenarioKey;
   label: string;
-  shortDesc: string;
+  badge?: string;
   icon: React.ComponentType<{ className?: string }>;
   serviceSlug: string;
-  hardwareMin: number;
-  labourMin: number;
-  baseMax: number;
-  grantStatus: string;
-  grantHighlight: boolean;
-  headline: string;
-  requirements: string[];
+  minPrice: number;
+  maxPrice: number;
+  grantAmount: number;
 }
 
 const SCENARIOS: ScenarioSpec[] = [
   {
     id: "home",
     label: "Home driveway",
-    shortDesc: "7kW single-phase wallbox",
     icon: Home,
     serviceSlug: "home-ev-charger-installation",
-    hardwareMin: 520,
-    labourMin: 280,
-    baseMax: 1150,
-    grantStatus:
-      "Freehold driveways are outside OZEV household grants — smart-tariff compatible chargers deliver the biggest ongoing savings.",
-    grantHighlight: false,
-    headline: "7kW smart residential wallbox",
-    requirements: [
-      "ENA Distribution Network Operator (DNO) notification",
-      "BS 7671 Section 722 earthing & open-PEN fault protection",
-      "Electrical Installation Certificate (EIC) & Part P sign-off",
-    ],
+    minPrice: 850,
+    maxPrice: 1150,
+    grantAmount: 0,
   },
   {
     id: "flat",
     label: "Flat or rental",
-    shortDesc: "Allocated bay / OZEV grant",
+    badge: "-£350 OZEV",
     icon: KeyRound,
     serviceSlug: "landlord-flat-charging",
-    hardwareMin: 540,
-    labourMin: 310,
-    baseMax: 1300,
-    grantStatus:
-      "Eligible flat owners & renters with dedicated parking may claim up to £350 off via an OZEV-authorised installer.",
-    grantHighlight: true,
-    headline: "Allocated bay & leasehold charging",
-    requirements: [
-      "Written freeholder, managing agent, or landlord consent",
-      "OZEV-authorised installer to deduct eligible grant on invoice",
-      "Load management check for shared residential risers",
-    ],
+    minPrice: 900,
+    maxPrice: 1300,
+    grantAmount: 350,
   },
   {
     id: "solar",
     label: "Solar PV home",
-    shortDesc: "CT-clamp surplus diversion",
     icon: Sun,
     serviceSlug: "solar-ev-integration",
-    hardwareMin: 640,
-    labourMin: 310,
-    baseMax: 1350,
-    grantStatus:
-      "Diverts surplus daytime solar generation directly to your EV while keeping off-peak smart tariff scheduling for winter.",
-    grantHighlight: false,
-    headline: "Solar PV & battery-integrated charging",
-    requirements: [
-      "CT clamp installation on incoming meter tails",
-      "Coordination with existing home battery inverter settings",
-      "Smart tariff fallback for winter overnight charging",
-    ],
+    minPrice: 980,
+    maxPrice: 1360,
+    grantAmount: 0,
   },
   {
     id: "workplace",
-    label: "Workplace & fleet",
-    shortDesc: "Multi-bay AC/DC & WCS",
+    label: "Workplace",
+    badge: "WCS grant",
     icon: Building2,
     serviceSlug: "workplace-commercial-charging",
-    hardwareMin: 780,
-    labourMin: 420,
-    baseMax: 2400,
-    grantStatus:
-      "Eligible UK businesses and charities can apply for the OZEV Workplace Charging Scheme per-socket contribution.",
-    grantHighlight: true,
-    headline: "Multi-bay commercial & depot charging",
-    requirements: [
-      "Site supply capacity survey & three-phase load balancing",
-      "DNO commercial connection application before energisation",
-      "Bollard protection, bay markings & commercial EICR",
-    ],
+    minPrice: 1250,
+    maxPrice: 2350,
+    grantAmount: 350,
   },
+];
+
+const DISTANCES: Array<{
+  id: CableDistanceKey;
+  label: string;
+  addMin: number;
+  addMax: number;
+}> = [
+  { id: "near", label: "≤ 5m", addMin: 0, addMax: 0 },
+  { id: "standard", label: "10m standard", addMin: 60, addMax: 120 },
+  { id: "long", label: "18m+ long run", addMin: 190, addMax: 380 },
 ];
 
 export function InstallationPlanner() {
   const [scenarioId, setScenarioId] = React.useState<ScenarioKey>("home");
-  const [cableRun, setCableRun] = React.useState<"standard" | "extended">(
-    "standard"
-  );
-  const [cableStyle, setCableStyle] = React.useState<"tethered" | "untethered">(
-    "tethered"
-  );
+  const [distanceId, setDistanceId] =
+    React.useState<CableDistanceKey>("standard");
+  const [annualMiles, setAnnualMiles] = React.useState<number>(8000);
 
   const active =
     SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]!;
+  const distance =
+    DISTANCES.find((d) => d.id === distanceId) ?? DISTANCES[1]!;
 
-  const cableAddonMin = cableRun === "extended" ? 180 : 0;
-  const cableAddonMax = cableRun === "extended" ? 420 : 0;
-  const styleAddon = cableStyle === "tethered" ? 40 : 0;
+  const estMin = Math.max(
+    490,
+    active.minPrice + distance.addMin - active.grantAmount
+  );
+  const estMax = Math.max(
+    estMin + 200,
+    active.maxPrice + distance.addMax - active.grantAmount
+  );
 
-  const hardwareEst = active.hardwareMin + styleAddon;
-  const labourEst = active.labourMin + cableAddonMin;
-  const estMin = hardwareEst + labourEst;
-  const estMax = active.baseMax + cableAddonMax + styleAddon;
-  const hardwareShare = Math.round((hardwareEst / estMin) * 100);
+  const annualKwh = annualMiles / 3.5;
+  const homeRatePence = scenarioId === "solar" ? 5 : 7.5;
+  const homeAnnualCost = Math.round((annualKwh * homeRatePence) / 100);
+  const publicAnnualCost = Math.round((annualKwh * 72) / 100);
+  const annualSavings = Math.max(150, publicAnnualCost - homeAnnualCost);
+  const paybackMonths = Math.max(
+    4,
+    Math.min(36, Math.round(((estMin + estMax) / 2 / annualSavings) * 12))
+  );
 
-  const quoteHref = `/request-a-quote?installationType=${
+  const quoteParams = new URLSearchParams();
+  quoteParams.set(
+    "installationType",
     scenarioId === "home"
       ? "home-ev-charger"
       : scenarioId === "flat"
@@ -138,229 +112,194 @@ export function InstallationPlanner() {
         : scenarioId === "solar"
           ? "solar-ev-integration"
           : "workplace-commercial"
-  }&notes=${encodeURIComponent(
-    `Planner selection: ${active.label}, ${
-      cableRun === "standard"
-        ? "standard cable run (≤10m)"
-        : "extended cable run (15m+)"
-    }, ${cableStyle} charger.`
-  )}`;
+  );
+  quoteParams.set(
+    "notes",
+    `${active.label}, ${distance.label} cable run (~${annualMiles.toLocaleString("en-GB")} miles/yr).`
+  );
 
   return (
-    <section className="border-b border-border bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-18 sm:px-6 lg:px-8 lg:py-24">
-        <div className="max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-[-0.03em] text-obsidian sm:text-4xl">
-            Estimate your UK installation before requesting quotes
+    <section
+      id="installation-planner"
+      aria-labelledby="planner-heading"
+      className="scroll-mt-16 bg-obsidian py-22 text-white lg:py-28"
+    >
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        {/* Dramatic Centered Typographic Stage */}
+        <div className="mx-auto max-w-3xl text-center">
+          <h2
+            id="planner-heading"
+            className="text-3xl font-bold leading-[1.05] tracking-[-0.04em] text-white sm:text-5xl lg:text-[3.4rem]"
+          >
+            Know the cost before anyone visits your driveway.
           </h2>
-          <p className="mt-2.5 text-base text-muted">
-            Adjust your property setup and cabling distance to see indicative UK
-            installed costs, OZEV grant rules, and required BS 7671 checks.
+          <p className="mt-4 text-base text-white/70 sm:text-lg">
+            Hardware, cabling, BS 7671 certification, and DNO notification
+            included.
           </p>
         </div>
 
-        {/* Unified Wise-style Architectural Split Calculator Canvas */}
-        <div className="mt-10 overflow-hidden rounded-[26px] border border-border bg-white shadow-[0_24px_60px_-32px_rgba(5,25,25,0.2)]">
+        {/* Centered Scenario Pill Dock */}
+        <div className="mt-10 flex justify-center">
+          <div
+            className="inline-flex flex-wrap justify-center gap-1.5 rounded-3xl border border-white/12 bg-forest/70 p-1.5 sm:rounded-full"
+            role="tablist"
+            aria-label="Property installation type"
+          >
+            {SCENARIOS.map((s) => {
+              const Icon = s.icon;
+              const isSelected = scenarioId === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setScenarioId(s.id)}
+                  className={cn(
+                    "relative inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition-colors cursor-pointer",
+                    isSelected
+                      ? "text-obsidian"
+                      : "text-white/75 hover:text-white"
+                  )}
+                >
+                  {isSelected ? (
+                    <motion.span
+                      layoutId="planner-scenario-tab"
+                      transition={{
+                        type: "spring",
+                        stiffness: 440,
+                        damping: 34,
+                      }}
+                      className="absolute inset-0 rounded-full bg-aqua"
+                    />
+                  ) : null}
+                  <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="relative z-10">{s.label}</span>
+                  {s.badge ? (
+                    <span
+                      className={cn(
+                        "relative z-10 rounded-full px-2 py-0.5 text-[10px]",
+                        isSelected
+                          ? "bg-obsidian text-aqua"
+                          : "bg-mint/20 text-mint"
+                      )}
+                    >
+                      {s.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Single Sculptural Configurator Card */}
+        <div className="mt-8 overflow-hidden rounded-[28px] border border-white/12 bg-forest/50 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.55)]">
           <div className="grid lg:grid-cols-12">
-            {/* Left Interactive Controls (7 cols, pure white) */}
-            <div className="flex flex-col justify-between p-6 sm:p-9 lg:col-span-7">
-              <div className="space-y-8">
-                <div>
-                  <p className="text-xs font-bold text-obsidian">
-                    1. Choose your property scenario
-                  </p>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                    {SCENARIOS.map((s) => {
-                      const Icon = s.icon;
-                      const isActive = scenarioId === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setScenarioId(s.id)}
-                          className={cn(
-                            "flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer",
-                            isActive
-                              ? "border-teal bg-mint/35 shadow-2xs"
-                              : "border-border bg-canvas/60 hover:border-border-strong hover:bg-white"
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
-                              isActive
-                                ? "bg-obsidian text-aqua"
-                                : "bg-white text-obsidian ring-1 ring-border"
-                            )}
-                          >
-                            <Icon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                          <div>
-                            <p className="text-sm font-bold text-obsidian">
-                              {s.label}
-                            </p>
-                            <p className="mt-0.5 text-xs text-muted">
-                              {s.shortDesc}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid gap-6 border-t border-border pt-7 sm:grid-cols-2">
-                  <div>
-                    <p className="text-xs font-bold text-obsidian">
-                      2. Cable run from fuse box
-                    </p>
-                    <div className="mt-2.5 inline-flex w-full rounded-full border border-border bg-canvas p-1">
-                      {(
-                        [
-                          { id: "standard", label: "Standard (≤10m)" },
-                          { id: "extended", label: "Extended (15m+)" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setCableRun(opt.id)}
-                          className={cn(
-                            "flex-1 rounded-full py-2 text-xs font-semibold transition-colors cursor-pointer",
-                            cableRun === opt.id
-                              ? "bg-obsidian text-aqua"
-                              : "text-muted hover:text-obsidian"
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold text-obsidian">
-                      3. Charger cable style
-                    </p>
-                    <div className="mt-2.5 inline-flex w-full rounded-full border border-border bg-canvas p-1">
-                      {(
-                        [
-                          { id: "tethered", label: "Tethered" },
-                          { id: "untethered", label: "Untethered" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setCableStyle(opt.id)}
-                          className={cn(
-                            "flex-1 rounded-full py-2 text-xs font-semibold transition-colors cursor-pointer",
-                            cableStyle === opt.id
-                              ? "bg-obsidian text-aqua"
-                              : "text-muted hover:text-obsidian"
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+            {/* Left Minimal Tactile Sliders (6 cols) */}
+            <div className="flex flex-col justify-between space-y-8 p-7 sm:p-10 lg:col-span-6">
+              <div>
+                <p className="text-xs font-bold text-mint">
+                  Cable distance from fuse box
+                </p>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {DISTANCES.map((d) => {
+                    const activeDist = distanceId === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setDistanceId(d.id)}
+                        className={cn(
+                          "rounded-2xl border py-3 text-center text-xs font-bold transition-colors cursor-pointer",
+                          activeDist
+                            ? "border-aqua bg-white/[0.12] text-white"
+                            : "border-white/10 bg-obsidian/50 text-white/65 hover:border-white/25 hover:text-white"
+                        )}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Visual Hardware vs Installation Breakdown Bar */}
-              <div className="mt-8 border-t border-border pt-6">
+              <div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-obsidian">
-                    Typical cost split (indicative guidance)
-                  </span>
-                  <span className="text-muted tabular-nums">
-                    Hardware ~{hardwareShare}% &middot; Installation ~
-                    {100 - hardwareShare}%
-                  </span>
-                </div>
-                <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-blush">
-                  <div
-                    className="h-full bg-teal transition-all duration-300"
-                    style={{ width: `${hardwareShare}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex items-center gap-4 text-[11px] text-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-teal" />
-                    Smart charger unit
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-blush ring-1 ring-border" />
-                    Labour, cabling, testing &amp; DNO
+                  <label
+                    htmlFor="annual-miles-slider"
+                    className="font-bold text-mint"
+                  >
+                    Annual EV driving
+                  </label>
+                  <span className="rounded-full bg-white/10 px-3 py-1 font-bold text-aqua tabular-nums">
+                    {annualMiles.toLocaleString("en-GB")} miles / yr
                   </span>
                 </div>
+                <input
+                  id="annual-miles-slider"
+                  type="range"
+                  min={3000}
+                  max={20000}
+                  step={1000}
+                  value={annualMiles}
+                  onChange={(e) => setAnnualMiles(Number(e.target.value))}
+                  className="mt-4 h-2 w-full appearance-none rounded-full bg-white/15 accent-aqua cursor-pointer"
+                />
+                <div className="mt-2 flex justify-between text-[11px] text-white/45 tabular-nums">
+                  <span>3,000 mi</span>
+                  <span>10,000 mi</span>
+                  <span>20,000 mi</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl bg-obsidian/65 px-4 py-3.5 text-xs">
+                <span className="text-white/70">
+                  Home off-peak (~£{homeAnnualCost}/yr) vs public (~£
+                  {publicAnnualCost.toLocaleString("en-GB")}/yr)
+                </span>
+                <span className="shrink-0 font-bold text-aqua tabular-nums">
+                  ~{paybackMonths} mo payback
+                </span>
               </div>
             </div>
 
-            {/* Right High-Contrast Obsidian Live Estimate Receipt (5 cols) */}
-            <div className="flex flex-col justify-between bg-obsidian p-6 text-white sm:p-9 lg:col-span-5">
+            {/* Right Bold #ADEED9 Mint Poster Readout (6 cols) */}
+            <div className="flex flex-col justify-between bg-mint p-7 text-obsidian sm:p-10 lg:col-span-6">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-mint/80">
-                    Indicative UK range
+                  <span className="text-xs font-bold text-obsidian/70">
+                    UK guide price ({scenarioId === "workplace" ? "per socket" : "supplied & fitted"})
                   </span>
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white">
-                    {scenarioId === "workplace"
-                      ? "Per socket"
-                      : "Supplied & fitted"}
-                  </span>
+                  {active.grantAmount > 0 ? (
+                    <span className="rounded-full bg-obsidian px-2.5 py-1 text-[10px] font-bold text-aqua">
+                      -£{active.grantAmount} OZEV included
+                    </span>
+                  ) : null}
                 </div>
 
-                <p className="mt-2 font-[family-name:var(--font-display)] text-4xl font-bold tracking-[-0.03em] text-aqua tabular-nums sm:text-5xl">
-                  £{estMin.toLocaleString("en-GB")} – £
+                <p className="mt-4 font-[family-name:var(--font-display)] text-5xl font-bold leading-none tracking-[-0.045em] text-obsidian tabular-nums sm:text-[3.5rem]">
+                  £{estMin.toLocaleString("en-GB")}&ndash;£
                   {estMax.toLocaleString("en-GB")}
                 </p>
 
-                <p className="mt-3 text-sm font-semibold text-white">
-                  {active.headline}
+                <p className="mt-4 inline-flex items-center rounded-full bg-white/85 px-3.5 py-1.5 text-xs font-bold text-obsidian tabular-nums">
+                  Saves ~£{annualSavings.toLocaleString("en-GB")}/year vs public
+                  rapid charging
                 </p>
-
-                <div
-                  className={cn(
-                    "mt-5 rounded-2xl p-4 text-xs leading-relaxed",
-                    active.grantHighlight
-                      ? "bg-blush text-obsidian"
-                      : "border border-white/10 bg-white/[0.06] text-white/80"
-                  )}
-                >
-                  <span className="font-bold">
-                    {active.grantHighlight ? "OZEV Grant Eligible: " : "Note: "}
-                  </span>
-                  {active.grantStatus}
-                </div>
-
-                <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5 text-xs text-white/85">
-                  {active.requirements.map((req) => (
-                    <li key={req} className="flex items-start gap-2.5">
-                      <Check
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-aqua"
-                        aria-hidden="true"
-                      />
-                      <span>{req}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
 
-              <div className="mt-8 space-y-2.5 border-t border-white/10 pt-6">
+              <div className="mt-8">
                 <Link
-                  href={quoteHref}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-teal px-5 text-sm font-bold text-obsidian hover:bg-aqua transition-colors"
+                  href={`/request-a-quote?${quoteParams.toString()}`}
+                  className="group inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-obsidian px-6 text-sm font-bold text-white transition-colors hover:bg-forest"
                 >
-                  Request tailored quotes with this setup
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href={`/installers?service=${active.serviceSlug}`}
-                  className="inline-flex h-10 w-full items-center justify-center rounded-full text-xs font-semibold text-mint hover:text-white transition-colors"
-                >
-                  Browse {active.label.toLowerCase()} installers
+                  <span>Get 3 local quotes for this setup</span>
+                  <ArrowUpRight
+                    className="h-4 w-4 text-aqua transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
               </div>
             </div>

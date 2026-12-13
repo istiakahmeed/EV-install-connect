@@ -1,55 +1,37 @@
-import { ButtonLink } from "@/components/ui/Button";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
 export function InstallerCta() {
   return (
-    <section className="bg-canvas py-16 sm:py-20">
+    <section className="bg-canvas pb-20 pt-4 sm:pb-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-obsidian px-6 py-12 text-white shadow-[0_24px_60px_-24px_rgba(5,25,25,0.45)] sm:px-10 sm:py-16 lg:px-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-aqua to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(86,223,207,0.8) 0%, rgba(10,186,181,0.35) 60%, transparent 100%)",
-            }}
-          />
+        <div className="flex flex-col items-start justify-between gap-8 rounded-[28px] bg-obsidian px-7 py-10 text-white sm:px-12 sm:py-14 lg:flex-row lg:items-center">
+          <div className="max-w-2xl">
+            <span className="inline-flex rounded-full bg-aqua/15 px-3 py-1 text-xs font-bold text-aqua">
+              For UK electrical contractors
+            </span>
+            <h2 className="mt-4 text-2xl font-bold leading-tight tracking-[-0.03em] text-white sm:text-4xl">
+              NICEIC, NAPIT, or OZEV registered? Join the directory for free.
+            </h2>
+          </div>
 
-          <div className="relative grid items-center gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <span className="inline-flex items-center rounded-full border border-mint/25 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
-                For UK electrical contractors
-              </span>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                Are you a qualified UK EV charger installation company?
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
-                Create a free business profile, verify your electrical scheme
-                membership, and receive structured installation enquiries
-                matched to your postcode coverage and supported charger brands.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
-              <ButtonLink
-                href="/for-installers#register"
-                variant="accent"
-                size="lg"
-                className="rounded-xl"
-              >
-                List your business
-              </ButtonLink>
-              <ButtonLink
-                href="/for-installers"
-                variant="outline"
-                size="lg"
-                className="rounded-xl border-white/20 bg-white/5 text-white hover:border-aqua hover:bg-white/10"
-              >
-                How listings work
-              </ButtonLink>
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/for-installers#register"
+              className="group inline-flex h-12 items-center gap-2 rounded-full bg-teal px-6 text-sm font-bold text-obsidian transition-colors hover:bg-aqua"
+            >
+              <span>List your business</span>
+              <ArrowUpRight
+                className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+            <Link
+              href="/for-installers"
+              className="inline-flex h-12 items-center rounded-full border border-white/15 px-5 text-sm font-semibold text-white/85 transition-colors hover:border-white/40 hover:text-white"
+            >
+              How it works
+            </Link>
           </div>
         </div>
       </div>

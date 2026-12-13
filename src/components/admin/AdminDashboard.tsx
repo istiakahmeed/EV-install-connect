@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Building2,
+  Check,
   ChevronDown,
   ChevronRight,
   Database,
@@ -144,24 +145,29 @@ const SECTION_META: Record<
   { label: string; subtitle: string }
 > = {
   overview: {
-    label: "Overview",
-    subtitle: "Live directory counts, recent enquiries, and pending review queues.",
+    label: "Operations overview",
+    subtitle:
+      "Live directory audit health, postcode-matched quote enquiries, and contractor review queues.",
   },
   quotes: {
     label: "Quote enquiries",
-    subtitle: "Inspect postcode-matched customer enquiries and track follow-up status.",
+    subtitle:
+      "Inspect postcode-matched homeowner & workplace enquiries (capped at max 3 local pros).",
   },
   registrations: {
-    label: "Registrations",
-    subtitle: "Review UK electrical contractor applications and publish approved listings.",
+    label: "Contractor registrations",
+    subtitle:
+      "Review UK electrical business applications and publish verified listings to the live directory.",
   },
   claims: {
-    label: "Profile claims",
-    subtitle: "Verify business ownership requests linked to directory listings.",
+    label: "Profile ownership claims",
+    subtitle:
+      "Verify domain email and company records before granting contractor listing ownership.",
   },
   verification: {
-    label: "Verification",
-    subtitle: "Toggle independent four-part verification checks and sponsored flags.",
+    label: "Four-part verification matrix",
+    subtitle:
+      "Manage independent audit checks separately from optional sponsored placement flags.",
   },
 };
 
@@ -176,21 +182,30 @@ function formatShortDate(iso: string): string {
   });
 }
 
+function countAuditScore(installer: AdminInstaller): number {
+  return [
+    installer.companyClaimed,
+    installer.companyRegistrationChecked,
+    installer.certificationIndependentlyVerified,
+    installer.contactDetailsConfirmed,
+  ].filter(Boolean).length;
+}
+
 function StatusTag({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    approved: "bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]",
-    matched: "bg-[#E0F2FE] text-[#075985] border-[#BAE6FD]",
-    contacted: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
-    pending: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
-    new: "bg-[#F3F4EF] text-[#1D1F27] border-[#D0D1C9]",
-    rejected: "bg-[#FEE2E2] text-[#991B1B] border-[#FECACA]",
-    closed: "bg-[#F3F4EF] text-[#5F636E] border-[#E5E7E0]",
+    approved: "bg-mint text-obsidian",
+    matched: "bg-mint/75 text-obsidian",
+    contacted: "bg-tint text-brand ring-1 ring-teal/30",
+    pending: "bg-blush text-obsidian",
+    new: "bg-canvas text-obsidian ring-1 ring-border",
+    rejected: "bg-red-100 text-red-800",
+    closed: "bg-canvas text-muted ring-1 ring-border",
   };
 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium capitalize border",
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize",
         styles[status] ?? styles.new
       )}
     >
@@ -203,13 +218,13 @@ function TactileSwitch({
   checked,
   disabled,
   label,
-  accent = "orange",
+  accent = "teal",
   onToggle,
 }: {
   checked: boolean;
   disabled?: boolean;
   label: string;
-  accent?: "orange" | "ink";
+  accent?: "teal" | "obsidian";
   onToggle: () => void;
 }) {
   return (
@@ -223,16 +238,20 @@ function TactileSwitch({
       className={cn(
         "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-45",
         checked
-          ? accent === "ink"
-            ? "border-[#1D1F27] bg-[#1D1F27]"
-            : "border-[#D94500] bg-[#F54E00]"
-          : "border-[#C8C9C0] bg-[#E5E7E0]"
+          ? accent === "obsidian"
+            ? "border-obsidian bg-obsidian"
+            : "border-teal bg-teal"
+          : "border-border-strong bg-canvas"
       )}
     >
       <span
         className={cn(
-          "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform",
-          checked ? "translate-x-[18px]" : "translate-x-[2px]"
+          "inline-block h-3.5 w-3.5 transform rounded-full shadow-xs transition-transform",
+          checked
+            ? accent === "obsidian"
+              ? "translate-x-[18px] bg-aqua"
+              : "translate-x-[18px] bg-obsidian"
+            : "translate-x-[2px] bg-muted/60"
         )}
       />
     </button>
@@ -249,6 +268,10 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
   const [toast, setToast] = React.useState<string | null>(null);
   const [section, setSection] = React.useState<AdminSection>("overview");
   const [searchQuery, setSearchQuery] = React.useState<string>("");
+  const [cityFilter, setCityFilter] = React.useState<string>("all");
+  const [auditFilter, setAuditFilter] = React.useState<
+    "all" | "needs_review" | "sponsored"
+  >("all");
   const [expandedQuoteId, setExpandedQuoteId] = React.useState<string | null>(
     null
   );
@@ -309,7 +332,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     void loadOverview(saved);
   }, [loadOverview]);
 
-  // PostHog-style Cmd/Ctrl+K or / quick filter focus
+  // Cmd/Ctrl+K quick search focus
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -428,7 +451,40 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
       );
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(`Saved verification update for ${installer.name.replace(" (Demo Listing)", "")}.`);
+      setToast(
+        `Saved audit update for ${installer.name.replace(" (Demo Listing)", "")}.`
+      );
+      await loadOverview();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Verification update failed."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function verifyAllFourChecks(installer: AdminInstaller) {
+    setBusyId(`${installer.id}:all`);
+    try {
+      const res = await fetch(
+        `/api/admin/installers/${installer.id}/verification`,
+        {
+          method: "PATCH",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            companyClaimed: true,
+            companyRegistrationChecked: true,
+            certificationIndependentlyVerified: true,
+            contactDetailsConfirmed: true,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
+      setToast(
+        `All 4 audit checks verified for ${installer.name.replace(" (Demo Listing)", "")}.`
+      );
       await loadOverview();
     } catch (err) {
       setError(
@@ -478,51 +534,96 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     );
   }, [data, q]);
 
+  const uniqueCities = React.useMemo(() => {
+    if (!data) return [];
+    return Array.from(new Set(data.installers.map((i) => i.cityName))).sort();
+  }, [data]);
+
   const filteredInstallers = React.useMemo(() => {
     if (!data) return [];
-    if (!q) return data.installers;
-    return data.installers.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.cityName.toLowerCase().includes(q) ||
-        item.slug.toLowerCase().includes(q)
-    );
-  }, [data, q]);
+    return data.installers.filter((item) => {
+      if (cityFilter !== "all" && item.cityName !== cityFilter) return false;
+      if (auditFilter === "needs_review" && countAuditScore(item) === 4) {
+        return false;
+      }
+      if (auditFilter === "sponsored" && !item.isSponsored) return false;
+      if (q) {
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.cityName.toLowerCase().includes(q) ||
+          item.slug.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [data, q, cityFilter, auditFilter]);
+
+  const auditSummary = React.useMemo(() => {
+    if (!data || data.installers.length === 0) return null;
+    const total = data.installers.length;
+    const claimed = data.installers.filter((i) => i.companyClaimed).length;
+    const regChecked = data.installers.filter(
+      (i) => i.companyRegistrationChecked
+    ).length;
+    const schemeVerified = data.installers.filter(
+      (i) => i.certificationIndependentlyVerified
+    ).length;
+    const contactConfirmed = data.installers.filter(
+      (i) => i.contactDetailsConfirmed
+    ).length;
+    const sponsored = data.installers.filter((i) => i.isSponsored).length;
+
+    return {
+      total,
+      sponsored,
+      tiers: [
+        { num: "01", label: "Profile claimed", count: claimed },
+        { num: "02", label: "UK company registration", count: regChecked },
+        { num: "03", label: "Official scheme register", count: schemeVerified },
+        { num: "04", label: "Direct contact & postcodes", count: contactConfirmed },
+      ],
+    };
+  }, [data]);
 
   if (needsAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F3F4EF] px-4">
-        <div className="w-full max-w-sm rounded-md border border-[#D0D1C9] bg-white p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#1D1F27]">
-            <span className="flex h-7 w-7 items-center justify-center rounded border border-[#D0D1C9] bg-[#F3F4EF]">
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+      <div className="flex min-h-screen items-center justify-center bg-obsidian px-4">
+        <div className="w-full max-w-sm rounded-[26px] border border-white/12 bg-white p-7 text-obsidian shadow-2xl">
+          <div className="flex items-center gap-2.5 text-sm font-bold text-obsidian">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-obsidian text-aqua">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span>EVInstallConnect Admin</span>
+            <div>
+              <p className="leading-none">EVInstallConnect</p>
+              <p className="mt-1 text-[11px] font-medium text-muted">
+                Operations &amp; Audit Console
+              </p>
+            </div>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-[#5F636E]">
-            Enter the configured{" "}
-            <code className="rounded bg-[#F3F4EF] px-1 py-0.5 text-[11px] text-[#1D1F27]">
+          <p className="mt-4 text-xs leading-relaxed text-muted">
+            Enter your configured{" "}
+            <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian ring-1 ring-border">
               ADMIN_ACCESS_KEY
             </code>{" "}
-            to open the operations workbench.
+            to unlock verification and lead queues.
           </p>
-          <form onSubmit={handleUnlock} className="mt-4 space-y-3">
+          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
             <input
               type="password"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Access key"
+              placeholder="Enter access key"
               required
-              className="w-full rounded border border-[#D0D1C9] bg-white px-3 py-2 text-xs text-[#1D1F27] focus:border-[#F54E00] focus:outline-none"
+              className="h-11 w-full rounded-xl border border-border-strong bg-canvas px-3.5 text-xs font-medium text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
             />
             {error ? (
-              <p className="text-xs text-[#B91C1C]">{error}</p>
+              <p className="text-xs font-semibold text-red-700">{error}</p>
             ) : null}
             <button
               type="submit"
-              className="w-full rounded border border-[#D94500] bg-[#F54E00] px-3 py-2 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="h-11 w-full rounded-full bg-obsidian px-4 text-xs font-bold text-white transition-colors hover:bg-forest cursor-pointer"
             >
-              Unlock workbench
+              Unlock console
             </button>
           </form>
         </div>
@@ -557,41 +658,46 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     },
     {
       id: "verification",
-      label: "Verification",
+      label: "4-Part verification",
       icon: ShieldCheck,
       badge: data?.counts.installers,
     },
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#F3F4EF] p-3">
+    <div className="flex h-full flex-col justify-between bg-obsidian p-4 text-white">
       <div>
-        {/* Workspace Brand Header */}
+        {/* Brand Header */}
         <div className="flex items-center justify-between px-2 py-1.5">
           <Link
             href="/"
-            className="flex items-center gap-2 text-sm font-bold tracking-tight text-[#1D1F27]"
+            className="flex items-center gap-2.5 text-sm font-bold tracking-tight text-white transition-opacity hover:opacity-90"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded border border-[#1D1F27] bg-[#1D1F27] text-white">
-              <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-aqua text-obsidian">
+              <Zap className="h-4 w-4 fill-current" aria-hidden="true" />
             </span>
-            <span>EVInstallConnect</span>
+            <div>
+              <p className="leading-none">EVInstallConnect</p>
+              <p className="mt-0.5 text-[10px] font-medium text-mint/70">
+                Operations Console
+              </p>
+            </div>
           </Link>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="rounded p-1 text-[#5F636E] hover:bg-[#E5E7E0] lg:hidden cursor-pointer"
+            className="rounded-lg p-1 text-white/60 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4">
-          <p className="px-2 text-[11px] font-medium text-[#5F636E]">
-            Operations
+        <div className="mt-6">
+          <p className="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">
+            Workbenches
           </p>
-          <nav className="mt-1 space-y-0.5" aria-label="Admin sections">
+          <nav className="mt-2 space-y-1" aria-label="Admin sections">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -604,17 +710,17 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                     setMobileNavOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer",
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer",
                     active
-                      ? "bg-white font-semibold text-[#1D1F27] shadow-[inset_0_0_0_1px_#D0D1C9]"
-                      : "font-medium text-[#474B54] hover:bg-[#E8E9E2] hover:text-[#1D1F27]"
+                      ? "bg-forest font-bold text-white ring-1 ring-aqua/30"
+                      : "font-medium text-white/70 hover:bg-white/[0.06] hover:text-white"
                   )}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2.5">
                     <Icon
                       className={cn(
-                        "h-3.5 w-3.5",
-                        active ? "text-[#F54E00]" : "text-[#5F636E]"
+                        "h-4 w-4",
+                        active ? "text-aqua" : "text-white/50"
                       )}
                       aria-hidden="true"
                     />
@@ -623,10 +729,10 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                   {item.badge !== undefined ? (
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[11px] tabular-nums",
+                        "rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums",
                         active
-                          ? "bg-[#F3F4EF] font-semibold text-[#1D1F27]"
-                          : "text-[#5F636E]"
+                          ? "bg-aqua text-obsidian"
+                          : "bg-white/10 text-white/75"
                       )}
                     >
                       {item.badge}
@@ -638,92 +744,98 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           </nav>
         </div>
 
-        <div className="mt-6 border-t border-[#E5E7E0] pt-4">
-          <p className="px-2 text-[11px] font-medium text-[#5F636E]">
+        {/* Datastore Telemetry */}
+        <div className="mt-7 border-t border-white/10 pt-5">
+          <p className="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">
             Datastore
           </p>
-          <div className="mt-1.5 rounded border border-[#E5E7E0] bg-white px-2.5 py-2 text-xs">
-            <div className="flex items-center gap-1.5 font-medium text-[#1D1F27]">
-              <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
+          <div className="mt-2 rounded-2xl border border-white/10 bg-forest/55 p-3 text-xs">
+            <div className="flex items-center gap-2 font-bold text-white">
+              <span className="h-2 w-2 rounded-full bg-aqua" />
               <span>
                 {data?.databaseMode === "cloudflare-d1-http"
                   ? "Cloudflare D1"
                   : "Local SQLite"}
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-[#5F636E]">
-              Prisma 7 · D1 adapter ready
+            <p className="mt-1 text-[11px] text-white/60">
+              Prisma 7 &middot; Dual SQLite / D1 ready
             </p>
           </div>
         </div>
       </div>
 
-      {/* Bottom Links */}
-      <div className="space-y-1 border-t border-[#E5E7E0] pt-3">
+      {/* Storefront Quick Links */}
+      <div className="space-y-1 border-t border-white/10 pt-3">
+        <Link
+          href="/"
+          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
+        >
+          <span>View homepage</span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-aqua" />
+        </Link>
         <Link
           href="/installers"
-          className="flex items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium text-[#474B54] hover:bg-[#E8E9E2] hover:text-[#1D1F27] transition-colors"
+          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
         >
           <span>Open directory</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#5F636E]" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-white/50" />
         </Link>
         <Link
           href="/request-a-quote"
-          className="flex items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium text-[#474B54] hover:bg-[#E8E9E2] hover:text-[#1D1F27] transition-colors"
+          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
         >
           <span>Test quote form</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#5F636E]" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-white/50" />
         </Link>
       </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F3F4EF] text-[#1D1F27]">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden w-56 shrink-0 border-r border-[#E5E7E0] lg:block">
+    <div className="flex min-h-screen bg-canvas text-obsidian">
+      {/* Desktop Obsidian Sidebar */}
+      <aside className="hidden w-60 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Sidebar Drawer */}
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-60 border-r border-[#D0D1C9] shadow-lg">
-            {sidebarContent}
-          </div>
+          <div className="w-64 shadow-2xl">{sidebarContent}</div>
           <button
             type="button"
             aria-label="Dismiss navigation overlay"
-            className="flex-1 bg-[#1D1F27]/30"
+            className="flex-1 bg-obsidian/45 backdrop-blur-[1px]"
             onClick={() => setMobileNavOpen(false)}
           />
         </div>
       ) : null}
 
-      {/* Main Workbench Column */}
+      {/* Main Operations Stage */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Slim Breadcrumb + Utility Bar */}
-        <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-[#E5E7E0] bg-[#F3F4EF]/95 px-4 backdrop-blur-sm sm:px-6">
+        {/* Sticky Utility Bar */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-md sm:px-7">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="rounded border border-[#D0D1C9] bg-white p-1.5 text-[#1D1F27] lg:hidden cursor-pointer"
+              className="rounded-lg border border-border bg-canvas p-1.5 text-obsidian lg:hidden cursor-pointer"
               aria-label="Open menu"
             >
-              <Menu className="h-3.5 w-3.5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <span className="text-[#5F636E]">Admin</span>
-            <span className="text-[#C8C9C0]">/</span>
-            <span className="font-semibold text-[#1D1F27]">
+            <span className="font-medium text-muted">Admin</span>
+            <span className="text-border-strong">/</span>
+            <span className="font-bold text-obsidian">
               {SECTION_META[section].label}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <div className="relative hidden sm:block">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5F636E]"
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal"
                 aria-hidden="true"
               />
               <input
@@ -731,22 +843,33 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter rows..."
-                className="h-8 w-52 rounded border border-[#D0D1C9] bg-white pl-8 pr-11 text-xs text-[#1D1F27] placeholder:text-[#868A94] focus:border-[#F54E00] focus:outline-none"
+                placeholder="Search records..."
+                className="h-9 w-56 rounded-full border border-border-strong bg-canvas pl-8 pr-12 text-xs font-medium text-obsidian placeholder:font-normal placeholder:text-muted focus:border-obsidian focus:bg-white focus:outline-none"
               />
-              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-[#E5E7E0] bg-[#F3F4EF] px-1 text-[10px] font-medium text-[#5F636E]">
-                ⌘K
-              </kbd>
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear filter"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-obsidian cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                  ⌘K
+                </kbd>
+              )}
             </div>
 
             <button
               type="button"
               onClick={() => void loadOverview()}
               disabled={loading}
-              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#D0D1C9] bg-white px-3 text-xs font-semibold text-[#1D1F27] shadow-[0_2px_0_0_#D0D1C9] hover:bg-[#FAFBF8] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-white px-3.5 text-xs font-bold text-obsidian transition-colors hover:border-obsidian hover:bg-canvas cursor-pointer disabled:opacity-50"
             >
               <RefreshCw
-                className={cn("h-3 w-3", loading && "animate-spin")}
+                className={cn("h-3.5 w-3.5 text-teal", loading && "animate-spin")}
                 aria-hidden="true"
               />
               <span>Refresh</span>
@@ -754,21 +877,21 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           </div>
         </header>
 
-        {/* Workbench Content Body */}
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
-          {/* Minimal Page Heading */}
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E7E0] pb-4">
+        {/* Main Content Container */}
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-7">
+          {/* Page Heading */}
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#1D1F27]">
+              <h1 className="text-2xl font-bold tracking-[-0.03em] text-obsidian sm:text-3xl">
                 {SECTION_META[section].label}
               </h1>
-              <p className="mt-0.5 text-xs text-[#5F636E]">
+              <p className="mt-1 text-xs text-muted sm:text-sm">
                 {SECTION_META[section].subtitle}
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded border border-[#E5E7E0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#474B54]">
-              <Database className="h-3 w-3 text-[#F54E00]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-bold text-obsidian">
+              <Database className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
               <span>
                 {data?.databaseMode === "cloudflare-d1-http"
                   ? "Cloudflare D1 HTTP"
@@ -777,14 +900,14 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             </div>
           </div>
 
-          {/* Inline Notification / Error */}
+          {/* Toast & Error Alerts */}
           {toast ? (
-            <div className="mt-4 flex items-center justify-between rounded border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-medium text-[#166534]">
+            <div className="mt-4 flex items-center justify-between rounded-2xl bg-mint px-4 py-2.5 text-xs font-bold text-obsidian">
               <span>{toast}</span>
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="text-[#166534]/70 hover:text-[#166534] cursor-pointer"
+                className="text-obsidian/70 hover:text-obsidian cursor-pointer"
                 aria-label="Dismiss notification"
               >
                 <X className="h-3.5 w-3.5" />
@@ -793,20 +916,21 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           ) : null}
 
           {error ? (
-            <div className="mt-4 rounded border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#991B1B]">
+            <div className="mt-4 rounded-2xl bg-red-100 px-4 py-2.5 text-xs font-bold text-red-900">
               {error}
             </div>
           ) : null}
 
-          {/* Unified Flat Metric Strip */}
+          {/* 5 Sculpted KPI Cards */}
           {data ? (
-            <div className="mt-5 grid grid-cols-2 divide-x divide-y divide-[#E5E7E0] overflow-hidden rounded-md border border-[#E5E7E0] bg-white sm:grid-cols-5 sm:divide-y-0">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
                 {
                   label: "Installers",
                   value: data.counts.installers,
-                  note: `${data.counts.cities} UK cities`,
+                  note: `${data.counts.cities} UK hubs`,
                   target: "verification" as AdminSection,
+                  tone: "white",
                 },
                 {
                   label: "Scheme verified",
@@ -815,248 +939,331 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                     (data.counts.verifiedInstallers /
                       Math.max(1, data.counts.installers)) *
                       100
-                  )}% of directory`,
+                  )}% audited`,
                   target: "verification" as AdminSection,
+                  tone: "mint",
                 },
                 {
                   label: "Quote enquiries",
                   value: data.counts.quotes,
-                  note: "Persisted leads",
+                  note: "Max 3 pros/lead",
                   target: "quotes" as AdminSection,
+                  tone: "white",
                 },
                 {
-                  label: "Pending registrations",
+                  label: "Registrations",
                   value: data.counts.pendingRegistrations,
-                  note: "Contractor queue",
+                  note: "Pending review",
                   target: "registrations" as AdminSection,
+                  tone: data.counts.pendingRegistrations > 0 ? "blush" : "white",
                 },
                 {
-                  label: "Pending claims",
+                  label: "Profile claims",
                   value: data.counts.pendingClaims,
                   note: "Ownership queue",
                   target: "claims" as AdminSection,
+                  tone: data.counts.pendingClaims > 0 ? "blush" : "white",
                 },
-              ].map((metric) => (
-                <button
-                  key={metric.label}
-                  type="button"
-                  onClick={() => setSection(metric.target)}
-                  className="px-4 py-3 text-left hover:bg-[#FAFBF8] transition-colors cursor-pointer"
-                >
-                  <p className="text-[11px] font-medium text-[#5F636E]">
-                    {metric.label}
-                  </p>
-                  <p className="mt-1 text-2xl font-bold tracking-tight text-[#1D1F27] tabular-nums">
-                    {metric.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#868A94]">
-                    {metric.note}
-                  </p>
-                </button>
-              ))}
+              ].map((metric) => {
+                const isCurrentTab = section === metric.target;
+                return (
+                  <button
+                    key={metric.label}
+                    type="button"
+                    onClick={() => setSection(metric.target)}
+                    className={cn(
+                      "rounded-[20px] p-4 text-left transition-all cursor-pointer",
+                      metric.tone === "mint"
+                        ? "bg-mint text-obsidian"
+                        : metric.tone === "blush"
+                          ? "bg-blush text-obsidian"
+                          : "border border-border bg-white text-obsidian hover:border-obsidian/35",
+                      isCurrentTab && "ring-2 ring-obsidian"
+                    )}
+                  >
+                    <p className="text-[11px] font-bold opacity-70">
+                      {metric.label}
+                    </p>
+                    <p className="mt-1.5 font-[family-name:var(--font-display)] text-3xl font-bold tracking-[-0.03em] tabular-nums">
+                      {metric.value}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium opacity-65">
+                      {metric.note}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
-          {/* Mobile Search Input */}
+          {/* Mobile Search */}
           <div className="mt-4 sm:hidden">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter rows..."
-              className="h-9 w-full rounded border border-[#D0D1C9] bg-white px-3 text-xs text-[#1D1F27] focus:border-[#F54E00] focus:outline-none"
+              placeholder="Search records..."
+              className="h-10 w-full rounded-full border border-border-strong bg-white px-4 text-xs font-medium text-obsidian focus:border-obsidian focus:outline-none"
             />
           </div>
 
           {loading && !data ? (
-            <div className="mt-6 rounded-md border border-[#E5E7E0] bg-white p-10 text-center text-xs text-[#5F636E]">
-              Loading database records...
+            <div className="mt-6 rounded-[24px] border border-border bg-white p-12 text-center text-xs font-semibold text-muted">
+              Loading SQLite / D1 records...
             </div>
           ) : null}
 
-          {/* SECTION: OVERVIEW */}
+          {/* SECTION 1: OVERVIEW */}
           {data && section === "overview" ? (
-            <div className="mt-5 grid gap-5 lg:grid-cols-12">
-              {/* Recent Quotes Mini-Table */}
-              <div className="overflow-hidden rounded-md border border-[#E5E7E0] bg-white lg:col-span-7">
-                <div className="flex items-center justify-between border-b border-[#E5E7E0] px-4 py-2.5">
-                  <h2 className="text-xs font-semibold text-[#1D1F27]">
-                    Recent quote enquiries
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setSection("quotes")}
-                    className="text-xs font-medium text-[#F54E00] hover:underline cursor-pointer"
-                  >
-                    View all
-                  </button>
-                </div>
-                {data.quotes.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <p className="text-xs font-medium text-[#1D1F27]">
-                      No quote requests yet
-                    </p>
-                    <p className="mt-1 text-xs text-[#5F636E]">
-                      Submit an enquiry from the quote form to test postcode
-                      matching and SQLite storage.
-                    </p>
-                    <Link
-                      href="/request-a-quote"
-                      className="mt-3 inline-flex items-center gap-1 rounded border border-[#D94500] bg-[#F54E00] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800] active:translate-y-[1px] active:shadow-none"
-                    >
-                      Open quote form
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#E5E7E0] bg-[#FAFBF8] text-[11px] font-medium text-[#5F636E]">
-                        <tr>
-                          <th className="px-4 py-2">Reference</th>
-                          <th className="px-4 py-2">Customer</th>
-                          <th className="px-4 py-2">Postcode</th>
-                          <th className="px-4 py-2">Matches</th>
-                          <th className="px-4 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E7E0]">
-                        {data.quotes.slice(0, 6).map((quote) => (
-                          <tr
-                            key={quote.id}
-                            className="hover:bg-[#FAFBF8] transition-colors"
-                          >
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-[#474B54]">
-                              {quote.referenceId}
-                            </td>
-                            <td className="px-4 py-2.5 font-medium text-[#1D1F27]">
-                              {quote.fullName}
-                            </td>
-                            <td className="px-4 py-2.5 font-medium tabular-nums text-[#1D1F27]">
-                              {quote.postcode}
-                            </td>
-                            <td className="px-4 py-2.5 tabular-nums text-[#5F636E]">
-                              {quote.matches.length}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              <StatusTag status={quote.status} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Action Queues Panel */}
-              <div className="space-y-5 lg:col-span-5">
-                <div className="overflow-hidden rounded-md border border-[#E5E7E0] bg-white">
-                  <div className="flex items-center justify-between border-b border-[#E5E7E0] px-4 py-2.5">
-                    <h2 className="text-xs font-semibold text-[#1D1F27]">
-                      Review queues
-                    </h2>
-                  </div>
-                  <div className="divide-y divide-[#E5E7E0]">
-                    <div className="flex items-center justify-between px-4 py-3">
+            <div className="mt-6 grid gap-6 lg:grid-cols-12">
+              {/* Left (7 cols): Recent Quote Enquiries + 4-Tier Audit Health */}
+              <div className="space-y-6 lg:col-span-7">
+                {auditSummary ? (
+                  <div className="rounded-[24px] border border-border bg-white p-6">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold text-[#1D1F27]">
-                          Contractor registrations
-                        </p>
-                        <p className="text-[11px] text-[#5F636E]">
-                          {data.counts.pendingRegistrations} pending approval
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSection("registrations")}
-                        className="rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-semibold text-[#1D1F27] shadow-[0_2px_0_0_#D0D1C9] hover:bg-[#FAFBF8] active:translate-y-[1px] active:shadow-none cursor-pointer"
-                      >
-                        Review
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between px-4 py-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#1D1F27]">
-                          Profile ownership claims
-                        </p>
-                        <p className="text-[11px] text-[#5F636E]">
-                          {data.counts.pendingClaims} pending verification
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSection("claims")}
-                        className="rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-semibold text-[#1D1F27] shadow-[0_2px_0_0_#D0D1C9] hover:bg-[#FAFBF8] active:translate-y-[1px] active:shadow-none cursor-pointer"
-                      >
-                        Review
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between px-4 py-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#1D1F27]">
-                          Four-part verification matrix
-                        </p>
-                        <p className="text-[11px] text-[#5F636E]">
-                          {data.counts.verifiedInstallers} of{" "}
-                          {data.counts.installers} scheme-verified
+                        <h2 className="text-sm font-bold text-obsidian">
+                          Four-part directory audit coverage
+                        </h2>
+                        <p className="text-xs text-muted">
+                          Independent trust checks across {auditSummary.total} UK
+                          listings
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setSection("verification")}
-                        className="rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-semibold text-[#1D1F27] shadow-[0_2px_0_0_#D0D1C9] hover:bg-[#FAFBF8] active:translate-y-[1px] active:shadow-none cursor-pointer"
+                        className="rounded-full bg-canvas px-3 py-1.5 text-xs font-bold text-obsidian ring-1 ring-border hover:border-obsidian cursor-pointer"
                       >
-                        Manage
+                        Open matrix
                       </button>
                     </div>
+
+                    <div className="mt-5 space-y-3.5">
+                      {auditSummary.tiers.map((tier) => {
+                        const pct = Math.round(
+                          (tier.count / Math.max(1, auditSummary.total)) * 100
+                        );
+                        return (
+                          <div key={tier.num}>
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-obsidian">
+                                <span className="mr-2 font-mono text-[11px] font-bold text-teal">
+                                  {tier.num}
+                                </span>
+                                {tier.label}
+                              </span>
+                              <span className="font-bold text-obsidian tabular-nums">
+                                {tier.count}/{auditSummary.total} ({pct}%)
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-canvas">
+                              <div
+                                className="h-full rounded-full bg-teal transition-all duration-300"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between rounded-xl bg-blush px-3.5 py-2.5 text-xs font-semibold text-obsidian">
+                      <span>Active &ldquo;Sponsored&rdquo; placements</span>
+                      <span className="font-bold tabular-nums">
+                        {auditSummary.sponsored} (strictly separated from audit
+                        badges)
+                      </span>
+                    </div>
                   </div>
+                ) : null}
+
+                {/* Recent Quote Enquiries */}
+                <div className="overflow-hidden rounded-[24px] border border-border bg-white">
+                  <div className="flex items-center justify-between border-b border-border px-6 py-4">
+                    <h2 className="text-sm font-bold text-obsidian">
+                      Recent postcode quote enquiries
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSection("quotes")}
+                      className="text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand cursor-pointer"
+                    >
+                      View all
+                    </button>
+                  </div>
+
+                  {data.quotes.length === 0 ? (
+                    <div className="p-8 text-center">
+                      <p className="text-sm font-bold text-obsidian">
+                        No quote enquiries submitted yet
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        Test the postcode quote matcher to see persisted leads
+                        and installer match scores here.
+                      </p>
+                      <Link
+                        href="/request-a-quote"
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
+                      >
+                        <span>Test quote form</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
+                          <tr>
+                            <th className="px-5 py-2.5">Reference</th>
+                            <th className="px-4 py-2.5">Customer</th>
+                            <th className="px-4 py-2.5">Postcode</th>
+                            <th className="px-4 py-2.5">Matched</th>
+                            <th className="px-5 py-2.5">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {data.quotes.slice(0, 6).map((quote) => (
+                            <tr
+                              key={quote.id}
+                              className="transition-colors hover:bg-canvas/70"
+                            >
+                              <td className="px-5 py-3 font-mono text-[11px] text-muted">
+                                {quote.referenceId}
+                              </td>
+                              <td className="px-4 py-3 font-bold text-obsidian">
+                                {quote.fullName}
+                              </td>
+                              <td className="px-4 py-3 font-bold text-obsidian tabular-nums">
+                                {quote.postcode}
+                              </td>
+                              <td className="px-4 py-3 font-semibold text-muted tabular-nums">
+                                {quote.matches.length} pros
+                              </td>
+                              <td className="px-5 py-3">
+                                <StatusTag status={quote.status} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right (5 cols): Action Queues + Quick Architecture Charter */}
+              <div className="space-y-6 lg:col-span-5">
+                <div className="overflow-hidden rounded-[24px] border border-border bg-white">
+                  <div className="border-b border-border px-6 py-4">
+                    <h2 className="text-sm font-bold text-obsidian">
+                      Operator review queues
+                    </h2>
+                  </div>
+                  <div className="divide-y divide-border">
+                    {[
+                      {
+                        title: "Contractor registrations",
+                        sub: `${data.counts.pendingRegistrations} pending approval`,
+                        action: "Review",
+                        target: "registrations" as AdminSection,
+                      },
+                      {
+                        title: "Profile ownership claims",
+                        sub: `${data.counts.pendingClaims} pending verification`,
+                        action: "Review",
+                        target: "claims" as AdminSection,
+                      },
+                      {
+                        title: "Four-part verification matrix",
+                        sub: `${data.counts.verifiedInstallers} of ${data.counts.installers} scheme-verified`,
+                        action: "Audit",
+                        target: "verification" as AdminSection,
+                      },
+                    ].map((qItem) => (
+                      <div
+                        key={qItem.title}
+                        className="flex items-center justify-between px-6 py-4"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-obsidian">
+                            {qItem.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted">
+                            {qItem.sub}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSection(qItem.target)}
+                          className="rounded-full border border-border-strong bg-white px-3.5 py-1.5 text-xs font-bold text-obsidian transition-colors hover:border-obsidian hover:bg-canvas cursor-pointer"
+                        >
+                          {qItem.action}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-[24px] bg-obsidian p-6 text-white">
+                  <span className="rounded-full bg-aqua/15 px-2.5 py-1 text-[11px] font-bold text-aqua">
+                    Platform integrity rule
+                  </span>
+                  <h3 className="mt-3 text-base font-bold text-white">
+                    Strict ad &amp; verification separation
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-white/75">
+                    Toggling &ldquo;Sponsored&rdquo; on any contractor never
+                    grants a NICEIC, NAPIT, SELECT, or OZEV verification badge,
+                    and quote enquiries remain strictly capped at 3 postcode
+                    matches.
+                  </p>
                 </div>
               </div>
             </div>
           ) : null}
 
-          {/* SECTION: QUOTES TABLE */}
+          {/* SECTION 2: QUOTE ENQUIRIES */}
           {data && section === "quotes" ? (
-            <div className="mt-5 overflow-hidden rounded-md border border-[#E5E7E0] bg-white">
+            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
               {filteredQuotes.length === 0 ? (
-                <div className="p-10 text-center">
-                  <p className="text-xs font-semibold text-[#1D1F27]">
+                <div className="p-12 text-center">
+                  <p className="text-sm font-bold text-obsidian">
                     No matching quote enquiries
                   </p>
-                  <p className="mt-1 text-xs text-[#5F636E]">
-                    Submit a quote enquiry or clear your search filter.
+                  <p className="mt-1 text-xs text-muted">
+                    Submit a test quote enquiry or clear your search filter.
                   </p>
                   <Link
                     href="/request-a-quote"
-                    className="mt-3 inline-flex items-center gap-1 rounded border border-[#D94500] bg-[#F54E00] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800]"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
                   >
-                    Open quote form
-                    <ArrowUpRight className="h-3 w-3" />
+                    <span>Open quote form</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E5E7E0] bg-[#FAFBF8] text-[11px] font-medium text-[#5F636E]">
+                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
                       <tr>
-                        <th className="w-8 px-3 py-2.5" />
-                        <th className="px-3 py-2.5">Reference</th>
-                        <th className="px-3 py-2.5">Customer</th>
-                        <th className="px-3 py-2.5">Postcode</th>
-                        <th className="px-3 py-2.5">Installation</th>
-                        <th className="px-3 py-2.5">Matched</th>
-                        <th className="px-3 py-2.5">Submitted</th>
-                        <th className="px-3 py-2.5">Status</th>
+                        <th className="w-8 px-4 py-3" />
+                        <th className="px-3 py-3">Reference</th>
+                        <th className="px-3 py-3">Customer</th>
+                        <th className="px-3 py-3">Postcode</th>
+                        <th className="px-3 py-3">Installation</th>
+                        <th className="px-3 py-3">Matched</th>
+                        <th className="px-3 py-3">Submitted</th>
+                        <th className="px-4 py-3">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E7E0]">
+                    <tbody className="divide-y divide-border">
                       {filteredQuotes.map((quote) => {
                         const expanded = expandedQuoteId === quote.id;
                         return (
                           <React.Fragment key={quote.id}>
-                            <tr className="hover:bg-[#FAFBF8] transition-colors">
-                              <td className="px-3 py-2.5">
+                            <tr className="transition-colors hover:bg-canvas/70">
+                              <td className="px-4 py-3">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1064,7 +1271,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                       expanded ? null : quote.id
                                     )
                                   }
-                                  className="rounded p-0.5 text-[#5F636E] hover:bg-[#E5E7E0] hover:text-[#1D1F27] cursor-pointer"
+                                  className="rounded-full p-1 text-muted hover:bg-mint/50 hover:text-obsidian cursor-pointer"
                                   aria-label={
                                     expanded
                                       ? "Collapse quote details"
@@ -1078,30 +1285,30 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                   )}
                                 </button>
                               </td>
-                              <td className="px-3 py-2.5 font-mono text-[11px] text-[#474B54]">
+                              <td className="px-3 py-3 font-mono text-[11px] text-muted">
                                 {quote.referenceId}
                               </td>
-                              <td className="px-3 py-2.5">
-                                <p className="font-semibold text-[#1D1F27]">
+                              <td className="px-3 py-3">
+                                <p className="font-bold text-obsidian">
                                   {quote.fullName}
                                 </p>
-                                <p className="text-[11px] text-[#5F636E]">
+                                <p className="text-[11px] text-muted">
                                   {quote.email}
                                 </p>
                               </td>
-                              <td className="px-3 py-2.5 font-semibold tabular-nums text-[#1D1F27]">
+                              <td className="px-3 py-3 font-bold text-obsidian tabular-nums">
                                 {quote.postcode}
                               </td>
-                              <td className="px-3 py-2.5 text-[#474B54]">
+                              <td className="px-3 py-3 font-medium text-ink">
                                 {quote.installationType}
                               </td>
-                              <td className="px-3 py-2.5 tabular-nums text-[#474B54]">
+                              <td className="px-3 py-3 font-bold text-obsidian tabular-nums">
                                 {quote.matches.length}
                               </td>
-                              <td className="px-3 py-2.5 tabular-nums text-[#5F636E]">
+                              <td className="px-3 py-3 text-muted tabular-nums">
                                 {formatShortDate(quote.createdAt)}
                               </td>
-                              <td className="px-3 py-2.5">
+                              <td className="px-4 py-3">
                                 <select
                                   aria-label={`Status for ${quote.referenceId}`}
                                   value={quote.status}
@@ -1112,7 +1319,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                       e.target.value
                                     )
                                   }
-                                  className="rounded border border-[#D0D1C9] bg-white px-2 py-1 text-xs font-medium text-[#1D1F27] focus:border-[#F54E00] focus:outline-none"
+                                  className="rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian focus:border-obsidian focus:outline-none cursor-pointer"
                                 >
                                   <option value="new">New</option>
                                   <option value="matched">Matched</option>
@@ -1122,62 +1329,62 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                               </td>
                             </tr>
                             {expanded ? (
-                              <tr className="bg-[#FAFBF8]">
+                              <tr className="bg-canvas/75">
                                 <td colSpan={8} className="px-6 py-4">
                                   <div className="grid gap-4 text-xs sm:grid-cols-4">
                                     <div>
-                                      <p className="text-[11px] text-[#5F636E]">
+                                      <p className="text-[11px] font-semibold text-muted">
                                         Phone
                                       </p>
-                                      <p className="mt-0.5 font-medium text-[#1D1F27]">
+                                      <p className="mt-0.5 font-bold text-obsidian">
                                         {quote.phone}
                                       </p>
                                     </div>
                                     <div>
-                                      <p className="text-[11px] text-[#5F636E]">
+                                      <p className="text-[11px] font-semibold text-muted">
                                         Property &amp; parking
                                       </p>
-                                      <p className="mt-0.5 font-medium text-[#1D1F27]">
-                                        {quote.propertyType} ·{" "}
+                                      <p className="mt-0.5 font-bold text-obsidian">
+                                        {quote.propertyType} &middot;{" "}
                                         {quote.parkingSituation}
                                       </p>
                                     </div>
                                     <div>
-                                      <p className="text-[11px] text-[#5F636E]">
+                                      <p className="text-[11px] font-semibold text-muted">
                                         Preferred charger
                                       </p>
-                                      <p className="mt-0.5 font-medium text-[#1D1F27]">
+                                      <p className="mt-0.5 font-bold text-obsidian">
                                         {quote.preferredBrand}
                                       </p>
                                     </div>
                                     <div>
-                                      <p className="text-[11px] text-[#5F636E]">
+                                      <p className="text-[11px] font-semibold text-muted">
                                         Timeframe
                                       </p>
-                                      <p className="mt-0.5 font-medium text-[#1D1F27]">
+                                      <p className="mt-0.5 font-bold text-obsidian">
                                         {quote.timeframe}
                                       </p>
                                     </div>
                                   </div>
                                   {quote.projectNotes ? (
-                                    <p className="mt-3 border-t border-[#E5E7E0] pt-3 text-xs text-[#474B54]">
-                                      <span className="font-semibold text-[#1D1F27]">
+                                    <p className="mt-3 border-t border-border pt-3 text-xs text-ink">
+                                      <span className="font-bold text-obsidian">
                                         Notes:{" "}
                                       </span>
                                       {quote.projectNotes}
                                     </p>
                                   ) : null}
                                   {quote.matches.length > 0 ? (
-                                    <div className="mt-3 border-t border-[#E5E7E0] pt-3">
-                                      <p className="text-[11px] font-medium text-[#5F636E]">
-                                        Matched local installers
+                                    <div className="mt-3 border-t border-border pt-3">
+                                      <p className="text-[11px] font-bold text-muted">
+                                        Matched local contractors (max 3)
                                       </p>
-                                      <div className="mt-1.5 flex flex-wrap gap-2">
+                                      <div className="mt-2 flex flex-wrap gap-2">
                                         {quote.matches.map((m) => (
                                           <Link
                                             key={m.id}
                                             href={`/installers/${m.installer.slug}`}
-                                            className="inline-flex items-center gap-1.5 rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-medium text-[#1D1F27] hover:border-[#F54E00]"
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian hover:border-obsidian"
                                           >
                                             <span>
                                               {m.installer.name.replace(
@@ -1185,8 +1392,8 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                                 ""
                                               )}
                                             </span>
-                                            <span className="rounded bg-[#F3F4EF] px-1.5 py-0.5 font-mono text-[10px] text-[#5F636E]">
-                                              {m.matchScore}
+                                            <span className="rounded-full bg-mint px-2 py-0.5 font-mono text-[10px] font-bold text-obsidian">
+                                              score {m.matchScore}
                                             </span>
                                           </Link>
                                         ))}
@@ -1206,82 +1413,82 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             </div>
           ) : null}
 
-          {/* SECTION: REGISTRATIONS TABLE */}
+          {/* SECTION 3: REGISTRATIONS */}
           {data && section === "registrations" ? (
-            <div className="mt-5 overflow-hidden rounded-md border border-[#E5E7E0] bg-white">
+            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
               {filteredRegistrations.length === 0 ? (
-                <div className="p-10 text-center">
-                  <p className="text-xs font-semibold text-[#1D1F27]">
+                <div className="p-12 text-center">
+                  <p className="text-sm font-bold text-obsidian">
                     No contractor applications yet
                   </p>
-                  <p className="mt-1 text-xs text-[#5F636E]">
+                  <p className="mt-1 text-xs text-muted">
                     Submitted applications can be approved here to publish live
-                    listings into the directory.
+                    listings into the UK directory.
                   </p>
                   <Link
                     href="/for-installers#register"
-                    className="mt-3 inline-flex items-center gap-1 rounded border border-[#D94500] bg-[#F54E00] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800]"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
                   >
-                    Open registration form
-                    <ArrowUpRight className="h-3 w-3" />
+                    <span>Open registration form</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E5E7E0] bg-[#FAFBF8] text-[11px] font-medium text-[#5F636E]">
+                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
                       <tr>
-                        <th className="px-4 py-2.5">Company</th>
-                        <th className="px-4 py-2.5">Location</th>
-                        <th className="px-4 py-2.5">Scheme</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Actions</th>
+                        <th className="px-5 py-3">Company</th>
+                        <th className="px-4 py-3">Location</th>
+                        <th className="px-4 py-3">Electrical scheme</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-5 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E7E0]">
+                    <tbody className="divide-y divide-border">
                       {filteredRegistrations.map((reg) => (
                         <tr
                           key={reg.id}
-                          className="hover:bg-[#FAFBF8] transition-colors"
+                          className="transition-colors hover:bg-canvas/70"
                         >
-                          <td className="px-4 py-3">
-                            <p className="font-semibold text-[#1D1F27]">
+                          <td className="px-5 py-3.5">
+                            <p className="font-bold text-obsidian">
                               {reg.companyName}
                             </p>
-                            <p className="text-[11px] text-[#5F636E]">
-                              {reg.contactName} · {reg.email}
+                            <p className="text-[11px] text-muted">
+                              {reg.contactName} &middot; {reg.email}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-[#474B54]">
-                            <p className="font-medium text-[#1D1F27]">
+                          <td className="px-4 py-3.5">
+                            <p className="font-bold text-obsidian">
                               {reg.city}
                             </p>
-                            <p className="text-[11px] tabular-nums text-[#5F636E]">
+                            <p className="text-[11px] text-muted tabular-nums">
                               {reg.postcodeAreas}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-[#474B54]">
-                            <p className="font-medium text-[#1D1F27]">
+                          <td className="px-4 py-3.5">
+                            <p className="font-bold text-obsidian">
                               {reg.schemeMembership}
                               {reg.schemeRegistrationNumber
                                 ? ` #${reg.schemeRegistrationNumber}`
                                 : ""}
                             </p>
-                            <p className="text-[11px] text-[#5F636E]">
-                              OZEV: {reg.ozevAuthorised} · {reg.segments}
+                            <p className="text-[11px] text-muted">
+                              OZEV: {reg.ozevAuthorised} &middot; {reg.segments}
                             </p>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-3.5">
                             <StatusTag status={reg.status} />
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-5 py-3.5 text-right">
                             <div className="inline-flex items-center gap-2">
                               {reg.approvedInstallerSlug ? (
                                 <Link
                                   href={`/installers/${reg.approvedInstallerSlug}`}
-                                  className="inline-flex items-center gap-1 rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-medium text-[#1D1F27] hover:border-[#F54E00]"
+                                  className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-obsidian hover:border-obsidian"
                                 >
-                                  Open listing
+                                  <span>Open listing</span>
                                   <ArrowUpRight className="h-3 w-3" />
                                 </Link>
                               ) : null}
@@ -1296,7 +1503,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                         "approved"
                                       )
                                     }
-                                    className="rounded border border-[#D94500] bg-[#F54E00] px-2.5 py-1 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800] active:translate-y-[1px] active:shadow-none cursor-pointer disabled:opacity-50"
+                                    className="rounded-full bg-teal px-3.5 py-1.5 text-xs font-bold text-obsidian hover:bg-aqua cursor-pointer disabled:opacity-50"
                                   >
                                     Approve &amp; publish
                                   </button>
@@ -1309,7 +1516,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                         "rejected"
                                       )
                                     }
-                                    className="rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-semibold text-[#991B1B] shadow-[0_2px_0_0_#D0D1C9] active:translate-y-[1px] active:shadow-none cursor-pointer disabled:opacity-50"
+                                    className="rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-50"
                                   >
                                     Reject
                                   </button>
@@ -1326,49 +1533,49 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             </div>
           ) : null}
 
-          {/* SECTION: PROFILE CLAIMS TABLE */}
+          {/* SECTION 4: PROFILE CLAIMS */}
           {data && section === "claims" ? (
-            <div className="mt-5 overflow-hidden rounded-md border border-[#E5E7E0] bg-white">
+            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
               {filteredClaims.length === 0 ? (
-                <div className="p-10 text-center">
-                  <p className="text-xs font-semibold text-[#1D1F27]">
+                <div className="p-12 text-center">
+                  <p className="text-sm font-bold text-obsidian">
                     No ownership claims submitted yet
                   </p>
-                  <p className="mt-1 text-xs text-[#5F636E]">
-                    Profile ownership requests submitted on For Installers
-                    appear here for review.
+                  <p className="mt-1 text-xs text-muted">
+                    Ownership verification requests from UK contractors appear
+                    here for review.
                   </p>
                   <Link
                     href="/for-installers#claim"
-                    className="mt-3 inline-flex items-center gap-1 rounded border border-[#D94500] bg-[#F54E00] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800]"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
                   >
-                    Open claim form
-                    <ArrowUpRight className="h-3 w-3" />
+                    <span>Open claim form</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E5E7E0] bg-[#FAFBF8] text-[11px] font-medium text-[#5F636E]">
+                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
                       <tr>
-                        <th className="px-4 py-2.5">Target listing</th>
-                        <th className="px-4 py-2.5">Claimant</th>
-                        <th className="px-4 py-2.5">Verification note</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Actions</th>
+                        <th className="px-5 py-3">Target listing</th>
+                        <th className="px-4 py-3">Claimant</th>
+                        <th className="px-4 py-3">Verification note</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-5 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E7E0]">
+                    <tbody className="divide-y divide-border">
                       {filteredClaims.map((claim) => (
                         <tr
                           key={claim.id}
-                          className="hover:bg-[#FAFBF8] transition-colors"
+                          className="transition-colors hover:bg-canvas/70"
                         >
-                          <td className="px-4 py-3">
+                          <td className="px-5 py-3.5">
                             {claim.installer ? (
                               <Link
                                 href={`/installers/${claim.installer.slug}`}
-                                className="font-semibold text-[#1D1F27] hover:text-[#F54E00]"
+                                className="font-bold text-obsidian hover:text-brand"
                               >
                                 {claim.installer.name.replace(
                                   " (Demo Listing)",
@@ -1376,29 +1583,29 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                 )}
                               </Link>
                             ) : (
-                              <span className="font-mono text-[#474B54]">
+                              <span className="font-mono text-obsidian">
                                 {claim.installerSlug}
                               </span>
                             )}
-                            <p className="font-mono text-[11px] text-[#5F636E]">
+                            <p className="font-mono text-[11px] text-muted">
                               {claim.referenceId}
                             </p>
                           </td>
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-[#1D1F27]">
+                          <td className="px-4 py-3.5">
+                            <p className="font-bold text-obsidian">
                               {claim.claimantName} ({claim.roleInCompany})
                             </p>
-                            <p className="text-[11px] text-[#5F636E]">
+                            <p className="text-[11px] text-muted">
                               {claim.businessEmail}
                             </p>
                           </td>
-                          <td className="max-w-xs px-4 py-3 text-[#474B54]">
+                          <td className="max-w-xs px-4 py-3.5 text-ink/85">
                             {claim.verificationNote}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-3.5">
                             <StatusTag status={claim.status} />
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-5 py-3.5 text-right">
                             {claim.status === "pending" ? (
                               <div className="inline-flex items-center gap-2">
                                 <button
@@ -1407,7 +1614,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                   onClick={() =>
                                     void reviewClaim(claim.id, "approved")
                                   }
-                                  className="rounded border border-[#D94500] bg-[#F54E00] px-2.5 py-1 text-xs font-semibold text-white shadow-[0_2px_0_0_#B83800] active:translate-y-[1px] active:shadow-none cursor-pointer disabled:opacity-50"
+                                  className="rounded-full bg-teal px-3.5 py-1.5 text-xs font-bold text-obsidian hover:bg-aqua cursor-pointer disabled:opacity-50"
                                 >
                                   Approve
                                 </button>
@@ -1417,13 +1624,13 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                   onClick={() =>
                                     void reviewClaim(claim.id, "rejected")
                                   }
-                                  className="rounded border border-[#D0D1C9] bg-white px-2.5 py-1 text-xs font-semibold text-[#991B1B] shadow-[0_2px_0_0_#D0D1C9] active:translate-y-[1px] active:shadow-none cursor-pointer disabled:opacity-50"
+                                  className="rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-50"
                                 >
                                   Reject
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[11px] text-[#868A94]">
+                              <span className="text-[11px] font-medium text-muted">
                                 Reviewed
                               </span>
                             )}
@@ -1437,114 +1644,215 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             </div>
           ) : null}
 
-          {/* SECTION: FEATURE-FLAG STYLE VERIFICATION MATRIX */}
+          {/* SECTION 5: FOUR-PART VERIFICATION MATRIX */}
           {data && section === "verification" ? (
-            <div className="mt-5 overflow-hidden rounded-md border border-[#E5E7E0] bg-white">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E5E7E0] bg-[#FAFBF8] text-[11px] font-medium text-[#5F636E]">
-                    <tr>
-                      <th className="px-4 py-2.5">Installer</th>
-                      <th className="px-3 py-2.5">City</th>
-                      <th className="px-3 py-2.5 text-center">Claimed</th>
-                      <th className="px-3 py-2.5 text-center">Reg. checked</th>
-                      <th className="px-3 py-2.5 text-center">
-                        Scheme verified
-                      </th>
-                      <th className="px-3 py-2.5 text-center">Contact</th>
-                      <th className="px-3 py-2.5 text-center">Sponsored</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E7E0]">
-                    {filteredInstallers.map((installer) => {
-                      const cleanName = installer.name.replace(
-                        " (Demo Listing)",
-                        ""
-                      );
-                      return (
-                        <tr
-                          key={installer.id}
-                          className="hover:bg-[#FAFBF8] transition-colors"
-                        >
-                          <td className="px-4 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                href={`/installers/${installer.slug}`}
-                                className="font-semibold text-[#1D1F27] hover:text-[#F54E00]"
+            <div className="mt-6 space-y-4">
+              {/* Quick City & Audit Filters */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {["all", ...uniqueCities].map((city) => {
+                    const active = cityFilter === city;
+                    return (
+                      <button
+                        key={city}
+                        type="button"
+                        onClick={() => setCityFilter(city)}
+                        className={cn(
+                          "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
+                          active
+                            ? "bg-obsidian text-aqua"
+                            : "bg-white text-obsidian ring-1 ring-border hover:bg-mint/45"
+                        )}
+                      >
+                        {city === "all" ? "All cities" : city}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="inline-flex rounded-full border border-border bg-white p-1 text-xs">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "needs_review", label: "Needs checks (<4/4)" },
+                      { id: "sponsored", label: "Sponsored" },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAuditFilter(f.id)}
+                      className={cn(
+                        "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
+                        auditFilter === f.id
+                          ? "bg-obsidian text-aqua"
+                          : "text-muted hover:text-obsidian"
+                      )}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-[24px] border border-border bg-white">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
+                      <tr>
+                        <th className="px-5 py-3">Contractor</th>
+                        <th className="px-3 py-3">Audit</th>
+                        <th className="px-3 py-3 text-center">01 Claimed</th>
+                        <th className="px-3 py-3 text-center">02 UK Reg.</th>
+                        <th className="px-3 py-3 text-center">03 Scheme</th>
+                        <th className="px-3 py-3 text-center">04 Contact</th>
+                        <th className="border-l border-border px-4 py-3 text-center">
+                          Sponsored Ad
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredInstallers.map((installer) => {
+                        const cleanName = installer.name.replace(
+                          " (Demo Listing)",
+                          ""
+                        );
+                        const score = countAuditScore(installer);
+
+                        return (
+                          <tr
+                            key={installer.id}
+                            className="transition-colors hover:bg-canvas/65"
+                          >
+                            <td className="px-5 py-3.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Link
+                                  href={`/installers/${installer.slug}`}
+                                  className="font-bold text-obsidian hover:text-brand"
+                                >
+                                  {cleanName}
+                                </Link>
+                                <span className="text-[11px] text-muted">
+                                  &middot; {installer.cityName}
+                                </span>
+                                {installer.isDemoRecord ? (
+                                  <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-border">
+                                    Demo
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-mint px-2 py-0.5 text-[10px] font-bold text-obsidian">
+                                    Live
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-muted tabular-nums">
+                                {installer._count.quoteMatches} matched quotes
+                                &middot; Updated {installer.lastUpdatedAt}
+                              </p>
+                            </td>
+
+                            <td className="px-3 py-3.5">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    "rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums",
+                                    score === 4
+                                      ? "bg-mint text-obsidian"
+                                      : "bg-blush text-obsidian"
+                                  )}
+                                >
+                                  {score}/4
+                                </span>
+                                {score < 4 ? (
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      busyId === `${installer.id}:all`
+                                    }
+                                    onClick={() =>
+                                      void verifyAllFourChecks(installer)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-white px-2.5 py-0.5 text-[10px] font-bold text-obsidian hover:border-obsidian cursor-pointer disabled:opacity-45"
+                                  >
+                                    <Check className="h-2.5 w-2.5 text-teal" />
+                                    <span>Verify 4/4</span>
+                                  </button>
+                                ) : null}
+                              </div>
+                            </td>
+
+                            {(
+                              [
+                                {
+                                  key: "companyClaimed",
+                                  label: `Claimed for ${cleanName}`,
+                                  accent: "teal" as const,
+                                },
+                                {
+                                  key: "companyRegistrationChecked",
+                                  label: `Registration checked for ${cleanName}`,
+                                  accent: "teal" as const,
+                                },
+                                {
+                                  key: "certificationIndependentlyVerified",
+                                  label: `Scheme verified for ${cleanName}`,
+                                  accent: "teal" as const,
+                                },
+                                {
+                                  key: "contactDetailsConfirmed",
+                                  label: `Contact confirmed for ${cleanName}`,
+                                  accent: "teal" as const,
+                                },
+                              ] as const
+                            ).map((col) => (
+                              <td
+                                key={col.key}
+                                className="px-3 py-3.5 text-center"
                               >
-                                {cleanName}
-                              </Link>
-                              {installer.isDemoRecord ? (
-                                <span className="rounded border border-[#E5E7E0] bg-[#F3F4EF] px-1.5 py-0.5 text-[10px] text-[#5F636E]">
-                                  Demo
-                                </span>
-                              ) : (
-                                <span className="rounded border border-[#BBF7D0] bg-[#DCFCE7] px-1.5 py-0.5 text-[10px] font-medium text-[#166534]">
-                                  Live
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-[#868A94] tabular-nums">
-                              {installer._count.quoteMatches} matched quotes ·
-                              Updated {installer.lastUpdatedAt}
-                            </p>
-                          </td>
-                          <td className="px-3 py-2.5 text-[#474B54]">
-                            {installer.cityName}
-                          </td>
-                          {(
-                            [
-                              {
-                                key: "companyClaimed",
-                                label: `Claimed for ${cleanName}`,
-                                accent: "orange" as const,
-                              },
-                              {
-                                key: "companyRegistrationChecked",
-                                label: `Registration checked for ${cleanName}`,
-                                accent: "orange" as const,
-                              },
-                              {
-                                key: "certificationIndependentlyVerified",
-                                label: `Scheme verified for ${cleanName}`,
-                                accent: "orange" as const,
-                              },
-                              {
-                                key: "contactDetailsConfirmed",
-                                label: `Contact confirmed for ${cleanName}`,
-                                accent: "orange" as const,
-                              },
-                              {
-                                key: "isSponsored",
-                                label: `Sponsored for ${cleanName}`,
-                                accent: "ink" as const,
-                              },
-                            ] as const
-                          ).map((col) => (
-                            <td
-                              key={col.key}
-                              className="px-3 py-2.5 text-center"
-                            >
+                                <div className="flex justify-center">
+                                  <TactileSwitch
+                                    checked={installer[col.key]}
+                                    disabled={
+                                      busyId === `${installer.id}:${col.key}` ||
+                                      busyId === `${installer.id}:all`
+                                    }
+                                    label={col.label}
+                                    accent={col.accent}
+                                    onToggle={() =>
+                                      void toggleVerification(
+                                        installer,
+                                        col.key
+                                      )
+                                    }
+                                  />
+                                </div>
+                              </td>
+                            ))}
+
+                            <td className="border-l border-border bg-canvas/35 px-4 py-3.5 text-center">
                               <div className="flex justify-center">
                                 <TactileSwitch
-                                  checked={installer[col.key]}
+                                  checked={installer.isSponsored}
                                   disabled={
-                                    busyId === `${installer.id}:${col.key}`
+                                    busyId === `${installer.id}:isSponsored`
                                   }
-                                  label={col.label}
-                                  accent={col.accent}
+                                  label={`Sponsored ad flag for ${cleanName}`}
+                                  accent="obsidian"
                                   onToggle={() =>
-                                    void toggleVerification(installer, col.key)
+                                    void toggleVerification(
+                                      installer,
+                                      "isSponsored"
+                                    )
                                   }
                                 />
                               </div>
                             </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           ) : null}

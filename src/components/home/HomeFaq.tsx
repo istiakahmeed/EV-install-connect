@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
 
 export interface FaqItem {
@@ -9,7 +10,7 @@ export interface FaqItem {
 }
 
 export function HomeFaq({
-  title = "Frequently asked questions",
+  title = "Common questions",
   description,
   faqs,
 }: {
@@ -20,15 +21,15 @@ export function HomeFaq({
   const [openIndex, setOpenIndex] = React.useState<number | null>(0);
 
   return (
-    <section className="bg-white">
+    <section className="bg-canvas">
       <div className="mx-auto max-w-7xl px-4 py-18 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <h2 className="text-3xl font-bold tracking-[-0.03em] text-obsidian">
+            <h2 className="text-3xl font-bold tracking-[-0.035em] text-obsidian sm:text-4xl">
               {title}
             </h2>
             {description ? (
-              <p className="mt-3 text-sm leading-relaxed text-muted">
+              <p className="mt-2.5 text-sm leading-relaxed text-muted">
                 {description}
               </p>
             ) : null}
@@ -43,22 +44,36 @@ export function HomeFaq({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-bold text-obsidian hover:text-brand transition-colors cursor-pointer sm:text-lg"
+                    className="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-bold text-obsidian transition-colors hover:text-brand cursor-pointer sm:text-lg"
                   >
                     <span>{faq.question}</span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-obsidian">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-white text-obsidian">
                       {isOpen ? (
-                        <Minus className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+                        <Minus
+                          className="h-3.5 w-3.5 text-teal"
+                          aria-hidden="true"
+                        />
                       ) : (
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </span>
                   </button>
-                  {isOpen ? (
-                    <div className="pb-6 pr-12 text-sm leading-relaxed text-ink/80 sm:text-base">
-                      {faq.answer}
-                    </div>
-                  ) : null}
+                  <AnimatePresence initial={false}>
+                    {isOpen ? (
+                      <motion.div
+                        key="answer"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div className="pb-5 pr-10 text-sm leading-relaxed text-ink/80 sm:text-base">
+                          {faq.answer}
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </div>
               );
             })}
