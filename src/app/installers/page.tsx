@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { getAllCities, searchInstallers } from "@/lib/data/repository";
 import type {
   BusinessSegment,
@@ -13,9 +15,7 @@ interface InstallersPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function getSingleParam(
-  val: string | string[] | undefined
-): string {
+function getSingleParam(val: string | string[] | undefined): string {
   return Array.isArray(val) ? (val[0] ?? "") : (val ?? "");
 }
 
@@ -62,7 +62,10 @@ export default async function InstallersDirectoryPage({
     | "verified_first"
     | "recently_updated"
     | "name_asc";
-  const page = Math.max(1, Number.parseInt(getSingleParam(sp.page) || "1", 10) || 1);
+  const page = Math.max(
+    1,
+    Number.parseInt(getSingleParam(sp.page) || "1", 10) || 1
+  );
 
   const [result, cities] = await Promise.all([
     searchInstallers({
@@ -80,26 +83,41 @@ export default async function InstallersDirectoryPage({
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-      <Breadcrumbs
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Installers", href: "/installers" },
-        ]}
-      />
+    <div className="bg-canvas pb-20">
+      {/* Crisp White Editorial Top Stage */}
+      <div className="border-b border-border bg-white pb-12 pt-8 sm:pb-14 sm:pt-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs
+            items={[
+              { name: "Home", href: "/" },
+              { name: "Installers", href: "/installers" },
+            ]}
+          />
 
-      <header className="max-w-3xl">
-        <h1 className="text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-          UK EV Charger Installer Directory
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-ink/80">
-          Compare local installation companies across the UK by coverage area,
-          services, supported charger brands, and transparent verification
-          checks.
-        </p>
-      </header>
+          <header className="grid gap-6 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-8">
+              <h1 className="text-3xl font-bold leading-[1.03] tracking-[-0.04em] text-obsidian sm:text-5xl lg:text-[3.5rem]">
+                UK EV Charger Installer Directory
+              </h1>
+            </div>
+            <div className="lg:col-span-4 lg:pb-1">
+              <p className="text-sm leading-relaxed text-ink/75 sm:text-base">
+                Filter contractors across England, Scotland, and Wales by
+                postcode coverage, hardware brands, and verified schemes.
+              </p>
+              <Link
+                href="/request-a-quote"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand"
+              >
+                <span>Or match 3 local installers automatically</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </header>
+        </div>
+      </div>
 
-      <div className="mt-8 space-y-6">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 pt-8 sm:px-6 lg:px-8">
         <DirectoryFilters
           initial={{
             q,

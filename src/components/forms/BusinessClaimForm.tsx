@@ -62,7 +62,7 @@ export function BusinessClaimForm({
     return (
       <div
         role="status"
-        className="rounded-lg border border-brand/30 bg-white p-6"
+        className="rounded-[26px] bg-mint p-7 text-obsidian"
       >
         <div className="flex items-start gap-3">
           <CheckCircle2 className="mt-0.5 h-5 w-5 text-brand" aria-hidden="true" />
@@ -87,7 +87,7 @@ export function BusinessClaimForm({
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-5 rounded-lg border border-border bg-white p-6 sm:p-8"
+      className="space-y-5 rounded-[26px] border border-border-strong bg-white p-7 shadow-[0_18px_46px_-28px_rgba(5,25,25,0.16)] sm:p-9"
     >
       <div className="hidden" aria-hidden="true">
         <input type="text" tabIndex={-1} {...register("companyWebsiteHp")} />

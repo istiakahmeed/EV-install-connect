@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Zap } from "lucide-react";
 import {
   InstallerSearch,
@@ -16,6 +16,7 @@ export interface DnoCityLookup {
   slug: string;
   name: string;
   dnoName: string;
+  dnoNote?: string;
   postcodeAreas: string[];
 }
 
@@ -29,14 +30,64 @@ const QUICK_POSTCODES = [
   { code: "SW1A", citySlug: "london" },
   { code: "M1", citySlug: "manchester" },
   { code: "B1", citySlug: "birmingham" },
-  { code: "EH1", citySlug: "edinburgh" },
   { code: "BS8", citySlug: "bristol" },
+  { code: "LS1", citySlug: "leeds" },
+  { code: "EH1", citySlug: "edinburgh" },
+  { code: "L1", citySlug: "liverpool" },
+] as const;
+
+const PHOTO_SCENES = [
+  {
+    id: "home",
+    label: "7kW Home & Solar",
+    src: "/images/hero-residential-uk.jpg",
+    alt: "Residential EV wallbox charger neatly installed on a British brick home driveway next to an electric vehicle",
+  },
+  {
+    id: "workplace",
+    label: "22kW Workplace",
+    src: "/images/commercial-workplace-uk.jpg",
+    alt: "Dual-socket commercial EV pedestal chargers installed along a modern UK workplace car park",
+  },
+] as const;
+
+const VERIFICATION_CHECKS = [
+  {
+    label: "Claimed",
+    detail:
+      "Confirms the electrical business representative has verified ownership of the profile.",
+  },
+  {
+    label: "Registered",
+    detail:
+      "Checks UK active company status and trading details against public records.",
+  },
+  {
+    label: "NICEIC / OZEV",
+    detail:
+      "Independently cross-checked against official NICEIC, NAPIT, ECA, SELECT, or OZEV registers.",
+  },
+  {
+    label: "Confirmed",
+    detail:
+      "Direct phone, email, and postcode coverage areas confirmed for quote routing.",
+  },
 ] as const;
 
 export function Hero({ cities, services, dnoLookup }: HeroProps) {
   const [selectedSlug, setSelectedSlug] = React.useState<string>("london");
+  const [sceneId, setSceneId] = React.useState<"home" | "workplace">("home");
+  const [activeCheck, setActiveCheck] = React.useState<string | null>(null);
+
   const activeDno =
     dnoLookup.find((c) => c.slug === selectedSlug) ?? dnoLookup[0] ?? null;
+
+  const activeScene =
+    PHOTO_SCENES.find((s) => s.id === sceneId) ?? PHOTO_SCENES[0];
+
+  const activeCheckDetail =
+    VERIFICATION_CHECKS.find((c) => c.label === activeCheck)?.detail ??
+    "Every listing separates ownership, registration, scheme status, and contact checks.";
 
   return (
     <section className="border-b border-border bg-white pb-14 pt-10 sm:pb-18 sm:pt-14 lg:pb-20 lg:pt-16">
@@ -67,14 +118,14 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
             <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-semibold">
               <Link
                 href="/request-a-quote"
-                className="inline-flex items-center gap-1 text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand transition-colors"
+                className="inline-flex items-center gap-1 text-obsidian underline decoration-teal decoration-2 underline-offset-4 transition-colors hover:text-brand"
               >
                 Request free quotes
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <Link
                 href="/for-installers#register"
-                className="text-muted hover:text-obsidian transition-colors"
+                className="text-muted transition-colors hover:text-obsidian"
               >
                 List your business
               </Link>
@@ -87,24 +138,34 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.36, delay: 0.08, ease: "easeOut" }}
-          className="mt-8 lg:mt-10"
+          className="relative z-30 mt-8 lg:mt-10"
         >
           <InstallerSearch
             cities={cities}
             services={services}
             variant="capsule"
+            onCityPreviewChange={setSelectedSlug}
           />
           <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-2 px-1 text-xs">
             <span className="text-muted">Jump to city:</span>
-            {cities.map((c) => (
-              <Link
-                key={c.slug}
-                href={`/ev-charger-installers/${c.slug}`}
-                className="rounded-full bg-canvas px-2.5 py-1 font-medium text-forest ring-1 ring-border transition-colors hover:bg-mint/55 hover:ring-teal"
-              >
-                {c.name}
-              </Link>
-            ))}
+            {cities.map((c) => {
+              const isPreviewed = activeDno?.slug === c.slug;
+              return (
+                <Link
+                  key={c.slug}
+                  href={`/ev-charger-installers/${c.slug}`}
+                  onMouseEnter={() => setSelectedSlug(c.slug)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 font-medium ring-1 transition-colors",
+                    isPreviewed
+                      ? "bg-mint/55 text-obsidian ring-teal/60"
+                      : "bg-canvas text-forest ring-border hover:bg-mint/55 hover:ring-teal"
+                  )}
+                >
+                  {c.name}
+                </Link>
+              );
+            })}
           </div>
         </motion.div>
 
@@ -113,21 +174,72 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.42, delay: 0.12, ease: "easeOut" }}
-          className="mt-10 grid gap-4 lg:grid-cols-12 lg:items-stretch"
+          className="relative z-10 mt-10 grid gap-4 lg:grid-cols-12 lg:items-stretch"
         >
-          {/* Piece 1 (6 cols): Bright, un-muddied architectural UK photography */}
+          {/* Piece 1 (6 cols): Interactive Home ↔ Workplace UK Photography Switcher */}
           <div className="relative min-h-[290px] overflow-hidden rounded-[22px] border border-border bg-tint sm:min-h-[360px] lg:col-span-6">
-            <Image
-              src="/images/hero-residential-uk.jpg"
-              alt="Residential EV wallbox charger neatly installed on a British brick home driveway next to an electric vehicle"
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-center"
-            />
-            <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-obsidian shadow-sm backdrop-blur-sm">
-              <span className="h-2 w-2 rounded-full bg-teal" aria-hidden="true" />
-              <span>7kW Smart Home &amp; Solar Installations</span>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={activeScene.id}
+                initial={{ opacity: 0, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                className="absolute inset-0"
+              >
+                <Image
+                  src={activeScene.src}
+                  alt={activeScene.alt}
+                  fill
+                  priority={activeScene.id === "home"}
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover object-center"
+                />
+              </motion.div>
+            </AnimatePresence>
+
+            <div
+              role="group"
+              aria-label="Preview installation environment"
+              className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full bg-white/95 p-1 text-xs font-semibold text-obsidian shadow-sm backdrop-blur-sm"
+            >
+              {PHOTO_SCENES.map((scene) => {
+                const active = scene.id === sceneId;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSceneId(scene.id)}
+                    className={cn(
+                      "relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors cursor-pointer",
+                      active
+                        ? "text-white"
+                        : "text-obsidian/75 hover:text-obsidian"
+                    )}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="hero-scene-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 420,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-full bg-obsidian"
+                      />
+                    ) : null}
+                    <span
+                      className={cn(
+                        "relative z-10 h-1.5 w-1.5 rounded-full",
+                        active ? "bg-aqua" : "bg-teal"
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="relative z-10">{scene.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -158,67 +270,113 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
                       <button
                         key={item.code}
                         type="button"
+                        aria-pressed={isActive}
                         onClick={() => setSelectedSlug(item.citySlug)}
                         className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                          "relative rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
                           isActive
-                            ? "bg-obsidian text-aqua"
+                            ? "text-aqua"
                             : "bg-white/75 text-obsidian hover:bg-white"
                         )}
                       >
-                        {item.code}
+                        {isActive ? (
+                          <motion.span
+                            layoutId="hero-dno-pill"
+                            transition={{
+                              type: "spring",
+                              stiffness: 450,
+                              damping: 32,
+                            }}
+                            className="absolute inset-0 rounded-full bg-obsidian"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{item.code}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="mt-6 border-t border-obsidian/15 pt-4">
-                <p className="text-[11px] font-medium text-obsidian/70">
-                  {activeDno.name} network operator
-                </p>
-                <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold leading-snug text-obsidian">
-                  {activeDno.dnoName}
-                </p>
-                <Link
-                  href={`/ev-charger-installers/${activeDno.slug}`}
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-obsidian/40 underline-offset-4 hover:decoration-obsidian"
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeDno.slug}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  className="mt-5 border-t border-obsidian/15 pt-4"
                 >
-                  See {activeDno.name} installers
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
+                  <p className="text-[11px] font-medium text-obsidian/70">
+                    {activeDno.name} network operator
+                  </p>
+                  <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold leading-snug text-obsidian">
+                    {activeDno.dnoName}
+                  </p>
+                  {activeDno.dnoNote ? (
+                    <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-obsidian/75">
+                      {activeDno.dnoNote}
+                    </p>
+                  ) : null}
+                  <Link
+                    href={`/ev-charger-installers/${activeDno.slug}`}
+                    className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-obsidian/40 underline-offset-4 hover:decoration-obsidian"
+                  >
+                    See {activeDno.name} installers
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </motion.div>
+              </AnimatePresence>
             </div>
           ) : null}
 
           {/* Piece 3 (3 cols): Stacked Warm #FFEDF3 Blush + Deep #051919 Obsidian Duo */}
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-1">
-            {/* Warm #FFEDF3 Blush Verification Promise Tile */}
-            <div className="flex flex-col justify-between rounded-[22px] bg-blush p-5 text-obsidian">
+            {/* Warm #FFEDF3 Blush Interactive Verification Promise Tile */}
+            <div
+              onMouseLeave={() => setActiveCheck(null)}
+              className="flex flex-col justify-between rounded-[22px] bg-blush p-5 text-obsidian"
+            >
               <div>
                 <p className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-obsidian">
                   4 checks.
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-obsidian/75">
-                  Every listing separates ownership, registration, scheme
-                  status, and contact checks.
+                <p className="mt-1 min-h-[2.5rem] text-xs leading-relaxed text-obsidian/75 transition-colors">
+                  {activeCheckDetail}
                 </p>
               </div>
               <ul className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold text-obsidian">
-                {["Claimed", "Registered", "NICEIC / OZEV", "Confirmed"].map(
-                  (label) => (
-                    <li
-                      key={label}
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1"
-                    >
-                      <Check
-                        className="h-3 w-3 text-teal"
-                        aria-hidden="true"
-                      />
-                      {label}
+                {VERIFICATION_CHECKS.map((item) => {
+                  const isFocused = activeCheck === item.label;
+                  return (
+                    <li key={item.label}>
+                      <button
+                        type="button"
+                        onMouseEnter={() => setActiveCheck(item.label)}
+                        onFocus={() => setActiveCheck(item.label)}
+                        onClick={() =>
+                          setActiveCheck((prev) =>
+                            prev === item.label ? null : item.label
+                          )
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors cursor-pointer",
+                          isFocused
+                            ? "bg-obsidian text-white"
+                            : "bg-white text-obsidian hover:bg-white/80"
+                        )}
+                      >
+                        <Check
+                          className={cn(
+                            "h-3 w-3",
+                            isFocused ? "text-aqua" : "text-teal"
+                          )}
+                          aria-hidden="true"
+                        />
+                        {item.label}
+                      </button>
                     </li>
-                  )
-                )}
+                  );
+                })}
               </ul>
             </div>
 

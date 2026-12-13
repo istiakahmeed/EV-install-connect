@@ -18,7 +18,9 @@ export function CityInstallersList({
   const [selectedService, setSelectedService] = React.useState<
     ServiceCategorySlug | ""
   >("");
-  const [segment, setSegment] = React.useState<"" | "residential" | "commercial">("");
+  const [segment, setSegment] = React.useState<"" | "residential" | "commercial">(
+    ""
+  );
 
   const availableServices = React.useMemo(() => {
     const present = new Set(installers.flatMap((i) => i.services));
@@ -39,16 +41,20 @@ export function CityInstallersList({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Filter ${cityName} installers by service`}>
+      <div className="flex flex-col gap-3 rounded-[22px] border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={`Filter ${cityName} installers by service`}
+        >
           <button
             type="button"
             onClick={() => setSelectedService("")}
             className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+              "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
               selectedService === ""
-                ? "border-forest bg-forest text-white"
-                : "border-border bg-canvas text-ink hover:border-forest/40"
+                ? "bg-obsidian text-aqua"
+                : "bg-canvas text-obsidian ring-1 ring-border hover:bg-mint/45"
             )}
           >
             All services
@@ -61,10 +67,10 @@ export function CityInstallersList({
                 setSelectedService(selectedService === s.slug ? "" : s.slug)
               }
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                 selectedService === s.slug
-                  ? "border-forest bg-forest text-white"
-                  : "border-border bg-canvas text-ink hover:border-forest/40"
+                  ? "bg-obsidian text-aqua"
+                  : "bg-canvas text-obsidian ring-1 ring-border hover:bg-mint/45"
               )}
             >
               {s.shortName}
@@ -72,22 +78,28 @@ export function CityInstallersList({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="city-segment-select" className="sr-only">
-            Filter by customer type
-          </label>
-          <select
-            id="city-segment-select"
-            value={segment}
-            onChange={(e) =>
-              setSegment(e.target.value as "" | "residential" | "commercial")
-            }
-            className="h-9 rounded-md border border-border-strong bg-white px-2.5 text-xs text-ink focus:border-brand focus:outline-none"
-          >
-            <option value="">All customer types</option>
-            <option value="residential">Residential</option>
-            <option value="commercial">Commercial</option>
-          </select>
+        <div className="inline-flex items-center rounded-full border border-border bg-canvas p-1 text-xs">
+          {(
+            [
+              { value: "", label: "All" },
+              { value: "residential", label: "Home" },
+              { value: "commercial", label: "Commercial" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => setSegment(opt.value)}
+              className={cn(
+                "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
+                segment === opt.value
+                  ? "bg-obsidian text-aqua"
+                  : "text-muted hover:text-obsidian"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -104,7 +116,7 @@ export function CityInstallersList({
                 setSegment("");
               }}
             >
-              Clear local filters
+              Reset local filters
             </Button>
           }
         />

@@ -14,13 +14,16 @@ import {
 } from "@/lib/seo/jsonld";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Hero } from "@/components/home/Hero";
+import { WhyWeBuiltThis } from "@/components/home/WhyWeBuiltThis";
 import { LiveDirectoryExplorer } from "@/components/home/LiveDirectoryExplorer";
 import { FeaturedInstallers } from "@/components/home/FeaturedInstallers";
 import { InstallationPlanner } from "@/components/home/InstallationPlanner";
 import { BrandComparator } from "@/components/home/BrandComparator";
-import { GuidesPreview } from "@/components/home/GuidesPreview";
 import { TrustAndInstallerSplit } from "@/components/home/TrustAndInstallerSplit";
+import { GuidesPreview } from "@/components/home/GuidesPreview";
 import { HomeFaq, type FaqItem } from "@/components/home/HomeFaq";
+import { InstallerCta } from "@/components/home/InstallerCta";
+import type { ChargerBrandSlug } from "@/types/installer";
 
 export const metadata: Metadata = {
   title: "Find Trusted UK EV Charger Installers | EVInstallConnect",
@@ -32,29 +35,29 @@ export const metadata: Metadata = {
 
 const HOME_FAQS: FaqItem[] = [
   {
-    question: "How does EVInstallConnect work for homeowners and businesses?",
+    question: "How does EVInstallConnect work?",
     answer:
-      "You can search the directory by UK city, postcode, service type, or charger brand to compare local installers and their verification status. When ready, submit a single quote request and we match your enquiry with relevant installers covering your postcode.",
+      "Search by UK postcode, city, or charger brand to compare local installers. When ready, send one quote request to match with up to 3 installers covering your area.",
   },
   {
-    question: "Are installers on EVInstallConnect independently verified?",
+    question: "How are installers verified?",
     answer:
-      "Each profile displays four separate checks: whether the company has claimed its profile, whether UK company registration was checked, whether electrical certifications (such as NICEIC, NAPIT, ECA, SELECT, or OZEV) were independently checked against official registers, and whether contact details are confirmed.",
+      "Every profile separates four checks: profile ownership, UK company registration, official electrical scheme status (NICEIC, NAPIT, ECA, SELECT, or OZEV), and direct contact details.",
   },
   {
-    question: "Is it free to request EV charger installation quotes?",
+    question: "Is requesting quotes free?",
     answer:
-      "Yes. Requesting quotes through EVInstallConnect is free for homeowners, landlords, and commercial property managers, with no obligation to proceed with any installer.",
+      "Yes—it is completely free for homeowners, landlords, and businesses, with no obligation to book.",
   },
   {
-    question: "How do sponsored listings differ from verified listings?",
+    question: "Do sponsored listings get verified badges?",
     answer:
-      "When sponsored placements are active, they are visibly labelled 'Sponsored'. Paying for visibility never grants an independent certification badge or alters an installer's verification record.",
+      "Never. Paid placements are clearly labelled 'Sponsored' and never grant or change verification status.",
   },
   {
-    question: "What qualifications should I look for in a UK EV charger installer?",
+    question: "What qualifications should a UK EV installer have?",
     answer:
-      "Look for a registered electrician under NICEIC, NAPIT, ECA, or SELECT (in Scotland), qualified to BS 7671 (18th Edition) with a recognised EV charging installation qualification (such as City & Guilds 2921), plus OZEV authorisation if you are claiming a UK Government grant.",
+      "Look for registration with NICEIC, NAPIT, ECA, or SELECT (Scotland), BS 7671 18th Edition wiring compliance, and OZEV authorisation if claiming a government grant.",
   },
 ];
 
@@ -72,8 +75,16 @@ export default async function HomePage() {
     slug: c.slug,
     name: c.name,
     dnoName: c.dnoName,
+    dnoNote: c.dnoNote,
     postcodeAreas: c.postcodeAreas,
   }));
+
+  const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
+  for (const installer of allInstallers) {
+    for (const brand of installer.chargerBrands) {
+      brandCounts[brand] = (brandCounts[brand] ?? 0) + 1;
+    }
+  }
 
   return (
     <>
@@ -86,24 +97,38 @@ export default async function HomePage() {
         services={suggestions.services}
         dnoLookup={dnoLookup}
       />
+
+      <WhyWeBuiltThis />
+
       <LiveDirectoryExplorer
         installers={allInstallers}
         cities={allCities.map((c) => ({
           slug: c.slug,
           name: c.name,
+          region: c.region,
           dnoName: c.dnoName,
+          dnoNote: c.dnoNote,
+          postcodeAreas: c.postcodeAreas,
           count: allInstallers.filter((i) => i.citySlug === c.slug).length,
         }))}
       />
+
       <FeaturedInstallers installers={sponsoredInstallers} />
+
       <InstallationPlanner />
-      <BrandComparator />
-      <GuidesPreview guides={guides} />
+
+      <BrandComparator brandCounts={brandCounts} />
+
       <TrustAndInstallerSplit />
+
+      <GuidesPreview guides={guides} />
+
       <HomeFaq
         description="Straightforward answers on comparing installers, verification checks, and requesting quotes."
         faqs={HOME_FAQS}
       />
+
+      <InstallerCta />
     </>
   );
 }

@@ -1,150 +1,121 @@
 import Link from "next/link";
-import { MapPin, Calendar } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import type { InstallerRecord } from "@/types/installer";
 import { getBrandBySlug, getServiceBySlug } from "@/lib/data/catalog";
-import { formatIsoDateUk } from "@/lib/utils/postcode";
 import { VerificationBadge } from "@/components/directory/VerificationBadge";
 import { CompareToggleButton } from "@/components/directory/CompareToggleButton";
-import { ButtonLink } from "@/components/ui/Button";
 
 export function InstallerCard({ installer }: { installer: InstallerRecord }) {
+  const cleanName = installer.name.replace(" (Demo Listing)", "");
+
   const serviceLabels = installer.services
-    .slice(0, 3)
+    .slice(0, 2)
     .map((slug) => getServiceBySlug(slug)?.shortName)
     .filter(Boolean);
 
   const brandLabels = installer.chargerBrands
-    .slice(0, 4)
+    .slice(0, 3)
     .map((slug) => getBrandBySlug(slug)?.name)
     .filter(Boolean);
 
-  const averageRating =
-    installer.reviews.length > 0
-      ? (
-          installer.reviews.reduce((sum, r) => sum + r.rating, 0) /
-          installer.reviews.length
-        ).toFixed(1)
-      : null;
+  const schemes = installer.certifications
+    .slice(0, 2)
+    .map((c) => c.code)
+    .join(" · ");
 
   return (
-    <article className="flex h-full flex-col justify-between rounded-xl border border-border bg-white p-6 transition-colors duration-150 hover:border-teal">
+    <article className="group flex h-full flex-col justify-between rounded-[24px] border border-border bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-obsidian/30 hover:shadow-[0_22px_48px_-28px_rgba(5,25,25,0.2)]">
       <div>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-mint bg-tint text-sm font-semibold text-forest"
-              aria-hidden="true"
-            >
-              {installer.monogram}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                {installer.isSponsored ? (
-                  <span className="rounded-md border border-border-strong bg-blush px-2 py-0.5 text-[11px] font-medium text-forest">
-                    Sponsored
-                  </span>
-                ) : null}
-                {installer.isDemoRecord ? (
-                  <span className="rounded-md border border-border bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
-                    Demo record
-                  </span>
-                ) : null}
-              </div>
-              <h3 className="mt-1 text-base font-semibold leading-snug text-forest">
-                <Link
-                  href={`/installers/${installer.slug}`}
-                  className="hover:text-brand transition-colors"
-                >
-                  {installer.name}
-                </Link>
-              </h3>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-teal" aria-hidden="true" />
-                <span>
-                  {installer.cityName}, {installer.region}
-                </span>
-              </p>
-            </div>
+          <Link
+            href={`/installers/${installer.slug}`}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-obsidian text-sm font-bold text-aqua transition-transform group-hover:scale-[1.03]"
+            aria-label={cleanName}
+          >
+            {installer.monogram}
+          </Link>
+
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {installer.isSponsored ? (
+              <span className="rounded-full bg-blush px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
+                Sponsored
+              </span>
+            ) : null}
+            <VerificationBadge verification={installer.verification} compact />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <VerificationBadge verification={installer.verification} compact />
-          {installer.segments.map((segment) => (
+        <h3 className="mt-5 text-xl font-bold leading-snug tracking-tight text-obsidian">
+          <Link
+            href={`/installers/${installer.slug}`}
+            className="transition-colors hover:text-brand"
+          >
+            {cleanName}
+          </Link>
+        </h3>
+
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-teal" aria-hidden="true" />
+          <span>
+            {installer.cityName}, {installer.region}
+          </span>
+          {schemes ? (
+            <span className="font-bold text-obsidian">&middot; {schemes}</span>
+          ) : null}
+        </p>
+
+        <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-ink/80">
+          {installer.shortDescription}
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {brandLabels.map((brand) => (
             <span
-              key={segment}
-              className="rounded-full border border-border bg-canvas px-2.5 py-0.5 text-xs text-muted capitalize"
+              key={brand}
+              className="rounded-full bg-mint/55 px-2.5 py-0.5 text-[11px] font-semibold text-obsidian"
             >
-              {segment}
+              {brand}
+            </span>
+          ))}
+          {serviceLabels.map((srv) => (
+            <span
+              key={srv}
+              className="rounded-full border border-border bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-obsidian/80"
+            >
+              {srv}
             </span>
           ))}
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-ink/80">
-          {installer.shortDescription}
+        <p className="mt-4 text-xs text-muted tabular-nums">
+          Postcodes:{" "}
+          <span className="font-semibold text-obsidian">
+            {installer.postcodeAreas.slice(0, 5).join(", ")}
+            {installer.postcodeAreas.length > 5
+              ? ` +${installer.postcodeAreas.length - 5}`
+              : ""}
+          </span>
         </p>
-
-        <dl className="mt-5 space-y-2 border-t border-border pt-4 text-xs">
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="shrink-0 text-muted">Services</dt>
-            <dd className="text-right font-medium text-ink">
-              {serviceLabels.join(", ")}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="shrink-0 text-muted">Charger brands</dt>
-            <dd className="text-right text-ink">{brandLabels.join(", ")}</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="shrink-0 text-muted">Coverage</dt>
-            <dd className="text-right text-ink">
-              {installer.serviceAreas.slice(0, 3).join(", ")}
-              {installer.serviceAreas.length > 3
-                ? ` +${installer.serviceAreas.length - 3} more`
-                : ""}
-            </dd>
-          </div>
-          {averageRating ? (
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="shrink-0 text-muted">Verified reviews</dt>
-              <dd className="text-right font-medium text-forest tabular-nums">
-                {averageRating} / 5 ({installer.reviews.length})
-              </dd>
-            </div>
-          ) : null}
-        </dl>
       </div>
 
-      <div className="mt-5 border-t border-border pt-4">
-        <div className="mb-3.5 flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
-            <span>
-              {installer.verification.lastVerifiedAt
-                ? `Last checked ${formatIsoDateUk(installer.verification.lastVerifiedAt)}`
-                : `Updated ${formatIsoDateUk(installer.lastUpdatedAt)}`}
-            </span>
-          </span>
+      <div className="mt-6 flex items-center justify-between gap-2 border-t border-border pt-4">
+        <div className="flex items-center gap-1.5">
+          <Link
+            href={`/installers/${installer.slug}`}
+            className="inline-flex h-9 items-center rounded-full border border-border-strong bg-white px-3.5 text-xs font-bold text-obsidian transition-colors hover:border-obsidian"
+          >
+            Profile
+          </Link>
           <CompareToggleButton installer={installer} compact />
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <ButtonLink
-            href={`/installers/${installer.slug}`}
-            variant="outline"
-            size="sm"
-            className="w-full"
-          >
-            View profile
-          </ButtonLink>
-          <ButtonLink
-            href={`/request-a-quote?installer=${installer.slug}`}
-            variant="primary"
-            size="sm"
-            className="w-full"
-          >
-            Request quote
-          </ButtonLink>
-        </div>
+
+        <Link
+          href={`/request-a-quote?installer=${installer.slug}`}
+          className="inline-flex h-9 items-center gap-1 rounded-full bg-teal px-4 text-xs font-bold text-obsidian transition-colors hover:bg-aqua"
+        >
+          <span>Get quote</span>
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
     </article>
   );

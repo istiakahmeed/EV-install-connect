@@ -23,16 +23,16 @@ export function CompareToggleButton({
       aria-pressed={selected}
       onClick={() => toggleInstaller(installer)}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
-        compact ? "px-2.5 py-1.5" : "h-9 px-3",
+        "inline-flex items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer",
+        compact ? "px-3 py-1.5" : "h-10 px-4",
         selected
-          ? "border-teal bg-mint/65 text-obsidian font-semibold"
-          : "border-border-strong bg-white text-muted hover:border-teal hover:text-forest",
+          ? "border-obsidian bg-mint text-obsidian font-bold"
+          : "border-border-strong bg-white text-obsidian/80 hover:border-obsidian hover:text-obsidian",
         className
       )}
     >
       {selected ? (
-        <Check className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+        <Check className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
       ) : (
         <Scale className="h-3.5 w-3.5" aria-hidden="true" />
       )}

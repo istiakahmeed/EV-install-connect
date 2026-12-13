@@ -4,12 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, AlertCircle, ShieldCheck, Zap } from "lucide-react";
 import {
   quoteRequestSchema,
   type QuoteRequestInput,
 } from "@/lib/validation/forms";
 import { CHARGER_BRANDS } from "@/lib/data/catalog";
+import { UK_CITIES } from "@/lib/data/locations";
+import { extractPostcodeArea } from "@/lib/utils/postcode";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -44,15 +46,24 @@ const VALID_INSTALL_TYPES = new Set<QuoteRequestInput["installationType"]>([
   "fleet-depot",
 ]);
 
+const VALID_BRANDS = new Set<QuoteRequestInput["preferredBrand"]>([
+  "no-preference",
+  ...CHARGER_BRANDS.map((b) => b.slug),
+]);
+
 export function QuoteRequestForm({
   preferredInstallerSlug,
   preferredInstallerName,
   initialInstallationType,
+  initialPostcode,
+  initialBrand,
   initialNotes,
 }: {
   preferredInstallerSlug?: string;
   preferredInstallerName?: string;
   initialInstallationType?: string;
+  initialPostcode?: string;
+  initialBrand?: string;
   initialNotes?: string;
 }) {
   const safeInstallType: QuoteRequestInput["installationType"] =
@@ -63,6 +74,12 @@ export function QuoteRequestForm({
       ? (initialInstallationType as QuoteRequestInput["installationType"])
       : "home-ev-charger";
 
+  const safeBrand: QuoteRequestInput["preferredBrand"] =
+    initialBrand &&
+    VALID_BRANDS.has(initialBrand as QuoteRequestInput["preferredBrand"])
+      ? (initialBrand as QuoteRequestInput["preferredBrand"])
+      : "no-preference";
+
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [successData, setSuccessData] =
@@ -72,14 +89,15 @@ export function QuoteRequestForm({
     register,
     handleSubmit,
     trigger,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<QuoteRequestInput>({
     resolver: zodResolver(quoteRequestSchema),
     defaultValues: {
-      postcode: "",
+      postcode: initialPostcode ?? "",
       propertyType: "semi-detached-house",
       installationType: safeInstallType,
-      preferredBrand: "no-preference",
+      preferredBrand: safeBrand,
       alreadyOwnsCharger: "no",
       parkingSituation: "private-driveway",
       timeframe: "within-1-month",
@@ -94,6 +112,17 @@ export function QuoteRequestForm({
     },
     mode: "onTouched",
   });
+
+  const watchedPostcode = watch("postcode");
+  const matchedDnoCity = React.useMemo(() => {
+    const area = extractPostcodeArea(watchedPostcode || "");
+    if (!area) return null;
+    return (
+      UK_CITIES.find((c) =>
+        c.postcodeAreas.some((p) => p.toUpperCase() === area.toUpperCase())
+      ) ?? null
+    );
+  }, [watchedPostcode]);
 
   const handleNext = async () => {
     setServerError(null);
@@ -158,7 +187,7 @@ export function QuoteRequestForm({
       <div
         role="status"
         aria-live="polite"
-        className="rounded-lg border border-brand/30 bg-white p-6 sm:p-8"
+        className="rounded-[26px] border border-border-strong bg-white p-7 sm:p-9"
       >
         <div className="flex items-start gap-3">
           <CheckCircle2
@@ -189,7 +218,7 @@ export function QuoteRequestForm({
               {successData.matchedInstallers.map((installer) => (
                 <li
                   key={installer.slug}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-canvas px-4 py-3 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-canvas px-4 py-3 text-sm"
                 >
                   <div>
                     <Link
@@ -233,24 +262,32 @@ export function QuoteRequestForm({
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="rounded-lg border border-border bg-white p-6 sm:p-8"
+      className="rounded-[26px] border border-border-strong bg-white p-7 shadow-[0_20px_50px_-30px_rgba(5,25,25,0.18)] sm:p-9"
     >
       {preferredInstallerName ? (
-        <div className="mb-6 rounded-md border border-brand/25 bg-brand/[0.04] px-4 py-3 text-sm text-forest">
+        <div className="mb-6 rounded-2xl bg-mint px-4 py-3 text-sm font-semibold text-obsidian">
           Requesting a quote including{" "}
-          <span className="font-semibold">{preferredInstallerName}</span>.
+          <span className="font-bold">{preferredInstallerName}</span>.
         </div>
       ) : null}
 
       {initialNotes ? (
-        <div className="mb-6 rounded-md border border-teal/35 bg-mint/35 px-4 py-3 text-xs font-medium text-forest">
+        <div className="mb-6 rounded-2xl bg-mint/55 px-4 py-3 text-xs font-bold text-obsidian">
           Pre-filled from your UK Installation Planner selection — you can edit
           any detail below.
         </div>
       ) : null}
 
-      {/* Progress indicator */}
+      {/* Progress indicator + Anti-Spam Pledge */}
       <nav aria-label="Quote form progress" className="mb-8">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-obsidian">
+            Step {step} of 3
+          </span>
+          <span className="rounded-full bg-canvas px-3 py-1 font-semibold text-obsidian ring-1 ring-border">
+            Max 3 local pros &middot; Zero call-centre spam
+          </span>
+        </div>
         <ol className="grid grid-cols-3 gap-2">
           {STEPS.map((s) => {
             const isCurrent = step === s.id;
@@ -260,14 +297,14 @@ export function QuoteRequestForm({
                 <div
                   className={cn(
                     "h-1.5 w-full rounded-full transition-colors",
-                    isComplete || isCurrent ? "bg-brand" : "bg-border"
+                    isComplete || isCurrent ? "bg-teal" : "bg-border"
                   )}
                 />
                 <span
                   className={cn(
-                    "text-xs font-medium",
+                    "text-xs font-semibold",
                     isCurrent
-                      ? "text-forest"
+                      ? "text-obsidian"
                       : isComplete
                         ? "text-brand"
                         : "text-muted"
@@ -295,14 +332,25 @@ export function QuoteRequestForm({
 
       {step === 1 ? (
         <div className="space-y-5">
-          <Input
-            label="UK postcode"
-            placeholder="e.g. SW1A 1AA or M1 1AE"
-            autoComplete="postal-code"
-            required
-            error={errors.postcode?.message}
-            {...register("postcode")}
-          />
+          <div>
+            <Input
+              label="UK postcode"
+              placeholder="e.g. SW1A 1AA or M1 1AE"
+              autoComplete="postal-code"
+              required
+              error={errors.postcode?.message}
+              {...register("postcode")}
+            />
+            {matchedDnoCity ? (
+              <div className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-mint/75 px-3.5 py-1.5 text-xs font-bold text-obsidian">
+                <Zap className="h-3.5 w-3.5 fill-current text-obsidian" aria-hidden="true" />
+                <span>
+                  {matchedDnoCity.name} coverage &middot; DNO:{" "}
+                  {matchedDnoCity.dnoName}
+                </span>
+              </div>
+            ) : null}
+          </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Select

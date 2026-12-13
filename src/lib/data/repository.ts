@@ -358,6 +358,8 @@ export function getSearchSuggestionsData(cities: CityLocation[] = UK_CITIES) {
       slug: c.slug,
       name: c.name,
       region: c.region,
+      dnoName: c.dnoName,
+      postcodeAreas: c.postcodeAreas,
       postcodeSample: c.postcodeAreas.slice(0, 3).join(", "),
     })),
     services: SERVICE_CATEGORIES.map((s) => ({

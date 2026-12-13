@@ -33,15 +33,15 @@ export function InstallerGrid({
   if (installers.length === 0) {
     return (
       <EmptyState
-        title="No matching installers found"
-        description="Try widening your postcode or city search, removing a charger brand filter, or submitting a quote request so we can check coverage in your area."
+        title="No matching UK contractors found"
+        description="Try widening your postcode or city filter, or request quotes directly so we can check coverage in your area."
         action={
           <div className="flex flex-wrap justify-center gap-3">
             <ButtonLink href="/installers" variant="outline" size="sm">
               Reset filters
             </ButtonLink>
-            <ButtonLink href="/request-a-quote" variant="primary" size="sm">
-              Request a quote
+            <ButtonLink href="/request-a-quote" variant="secondary" size="sm">
+              Request free quotes
             </ButtonLink>
           </div>
         }
@@ -62,32 +62,32 @@ export function InstallerGrid({
           aria-label="Directory pagination"
           className="flex items-center justify-between border-t border-border pt-6"
         >
-          <p className="text-sm text-muted tabular-nums">
+          <p className="text-xs font-bold text-obsidian tabular-nums">
             Page {currentPage} of {totalPages}
           </p>
           <div className="flex items-center gap-2">
             {currentPage > 1 ? (
               <Link
                 href={buildPageHref(baseQuery, currentPage - 1)}
-                className="inline-flex h-9 items-center rounded-md border border-border-strong bg-white px-3.5 text-sm font-medium text-forest hover:bg-tint transition-colors"
+                className="inline-flex h-10 items-center rounded-full border border-border-strong bg-white px-4 text-xs font-bold text-obsidian transition-colors hover:border-obsidian"
               >
                 Previous
               </Link>
             ) : (
-              <span className="inline-flex h-9 items-center rounded-md border border-border bg-canvas px-3.5 text-sm text-muted/60">
+              <span className="inline-flex h-10 items-center rounded-full border border-border bg-canvas px-4 text-xs font-semibold text-muted/60">
                 Previous
               </span>
             )}
             {currentPage < totalPages ? (
               <Link
                 href={buildPageHref(baseQuery, currentPage + 1)}
-                className="inline-flex h-9 items-center rounded-md border border-border-strong bg-white px-3.5 text-sm font-medium text-forest hover:bg-tint transition-colors"
+                className="inline-flex h-10 items-center rounded-full bg-obsidian px-5 text-xs font-bold text-white transition-colors hover:bg-forest"
               >
-                Next
+                Next page
               </Link>
             ) : (
-              <span className="inline-flex h-9 items-center rounded-md border border-border bg-canvas px-3.5 text-sm text-muted/60">
-                Next
+              <span className="inline-flex h-10 items-center rounded-full border border-border bg-canvas px-4 text-xs font-semibold text-muted/60">
+                Next page
               </span>
             )}
           </div>

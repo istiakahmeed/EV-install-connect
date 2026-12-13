@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
-import { VerificationExplanation } from "@/components/home/VerificationExplanation";
+import { TrustAndInstallerSplit } from "@/components/home/TrustAndInstallerSplit";
 import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
@@ -14,87 +14,74 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
-        <Breadcrumbs
-          items={[
-            { name: "Home", href: "/" },
-            { name: "About", href: "/about" },
-          ]}
-        />
+    <div className="bg-canvas">
+      <div className="border-b border-border bg-white pb-14 pt-8 sm:pb-18 sm:pt-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs
+            items={[
+              { name: "Home", href: "/" },
+              { name: "About", href: "/about" },
+            ]}
+          />
 
-        <div className="max-w-3xl space-y-5">
-          <h1 className="text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-            About EVInstallConnect
-          </h1>
-          <p className="text-base leading-relaxed text-ink/85 sm:text-lg">
-            EVInstallConnect is an independent UK directory and quote-matching
-            platform built to make choosing a qualified EV charger installation
-            company clearer and more trustworthy.
-          </p>
-          <p className="text-base leading-relaxed text-ink/80">
-            Installing an electric vehicle charge point involves sustained high
-            electrical loads, earthing protection under BS 7671, Distribution
-            Network Operator (DNO) notifications, and—where eligible—OZEV grant
-            compliance. Yet many online lead sites hide which contractor you
-            will be paired with or blur paid ads with technical credentials.
-          </p>
-          <p className="text-base leading-relaxed text-ink/80">
-            We organise installers by UK postcode coverage, residential and
-            commercial services, and supported charger brands, while clearly
-            separating four distinct verification checks from any sponsored
-            promotion.
-          </p>
-        </div>
-
-        <div className="mt-10 grid gap-5 border-t border-border pt-10 md:grid-cols-3">
-          <div className="rounded-lg border border-border bg-white p-5">
-            <h2 className="text-base font-semibold text-forest">
-              United Kingdom focus
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Built specifically for UK electrical standards (BS 7671), UK
-              postcodes, regional DNOs, and UK Government EV charging schemes.
+          <div className="max-w-3xl">
+            <h1 className="text-3xl font-bold leading-[1.03] tracking-[-0.04em] text-obsidian sm:text-5xl lg:text-[3.5rem]">
+              Independent UK EV charger verification, built without pay-to-win.
+            </h1>
+            <p className="mt-5 text-base leading-relaxed text-ink/80 sm:text-lg">
+              EVInstallConnect organises UK electrical contractors by postcode
+              coverage, charger hardware expertise, and four separate,
+              transparent audit checks—never hiding paid ads behind fake badges.
             </p>
           </div>
-          <div className="rounded-lg border border-border bg-white p-5">
-            <h2 className="text-base font-semibold text-forest">
-              Editorial integrity
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Our educational guides cite official GOV.UK, IET, ENA, NICEIC, and
-              NAPIT sources and never invent grants, reviews, or company claims.
-            </p>
-          </div>
-          <div className="rounded-lg border border-border bg-white p-5">
-            <h2 className="text-base font-semibold text-forest">
-              Clear separation of ads
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              When sponsored placements are active, they are visibly labelled
-              &ldquo;Sponsored&rdquo; and never confer independent certification
-              badges.
-            </p>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            <div className="rounded-[24px] bg-canvas p-6 ring-1 ring-border">
+              <h2 className="text-lg font-bold text-obsidian">
+                UK standards first
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Built around BS 7671 Section 722, regional UK DNOs, and official
+                OZEV residential &amp; workplace schemes.
+              </p>
+            </div>
+            <div className="rounded-[24px] bg-blush p-6 text-obsidian">
+              <h2 className="text-lg font-bold text-obsidian">
+                Editorial accuracy
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-obsidian/80">
+                Guides cite GOV.UK, IET, ENA, NICEIC, and NAPIT—never inventing
+                grants, reviews, or company claims.
+              </p>
+            </div>
+            <div className="rounded-[24px] bg-obsidian p-6 text-white">
+              <h2 className="text-lg font-bold text-aqua">
+                Strict ad separation
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/75">
+                Sponsored placements are visibly labelled &ldquo;Sponsored&rdquo;
+                and never grant independent verification status.
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      <VerificationExplanation />
+      <TrustAndInstallerSplit />
 
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-white p-6">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] border border-border bg-white p-7 sm:p-10">
           <div>
-            <h2 className="text-lg font-semibold text-forest">
-              Explore the directory or list your business
+            <h2 className="text-2xl font-bold tracking-[-0.03em] text-obsidian">
+              Compare local UK installers or list your business
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Compare local UK installers or apply for a verified company
-              profile.
+              Search by postcode or apply for an independently verified profile.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <ButtonLink href="/installers" variant="primary" size="md">
-              Find installers
+              Browse directory
             </ButtonLink>
             <ButtonLink href="/for-installers" variant="outline" size="md">
               For installers
@@ -102,6 +89,6 @@ export default function AboutPage() {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

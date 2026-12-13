@@ -20,11 +20,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label ? (
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-ink"
+            className="block text-xs font-bold text-obsidian"
           >
             {label}
             {props.required ? (
-              <span className="ml-0.5 text-brand" aria-hidden="true">
+              <span className="ml-0.5 text-teal" aria-hidden="true">
                 *
               </span>
             ) : null}
@@ -34,14 +34,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={
-            error ? errorId : hint ? hintId : undefined
-          }
+          aria-describedby={error ? errorId : hint ? hintId : undefined}
           className={cn(
-            "block h-11 w-full rounded-md border bg-white px-3.5 text-sm text-ink placeholder:text-muted/80 transition-colors",
+            "block h-12 w-full rounded-xl border bg-white px-4 text-sm font-medium text-obsidian placeholder:font-normal placeholder:text-muted/80 transition-colors",
             error
               ? "border-red-600 focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
-              : "border-border-strong hover:border-forest/50 focus:border-brand focus:ring-2 focus:ring-brand/20",
+              : "border-border-strong hover:border-obsidian/45 focus:border-obsidian focus:ring-2 focus:ring-teal/20",
             "focus:outline-none disabled:cursor-not-allowed disabled:bg-tint disabled:opacity-60",
             className
           )}
@@ -53,7 +51,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} role="alert" className="text-xs font-medium text-red-700">
+          <p
+            id={errorId}
+            role="alert"
+            className="text-xs font-semibold text-red-700"
+          >
             {error}
           </p>
         ) : null}
