@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID || undefined,
     worker: {
       name: isProduction ? "ev-install-connect" : "ev-install-connect-dev",
-      compatibilityDate: "2026-12-13",
+      compatibilityDate: "2026-12-15",
       compatibilityFlags: ["nodejs_compat"],
       observability: {
         enabled: true,

@@ -13,16 +13,26 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:cities": "tsx prisma/seed-cities.ts",
     "db:studio": "prisma studio",
     "db:d1:export-seed": "tsx prisma/export-d1-seed.ts",
+    "db:d1:export-cities-seed": "tsx prisma/export-d1-cities-seed.ts",
     "db:d1:migrate:local": "cf d1 migrations apply 11111111-1111-4111-8111-111111111111 --local --dir prisma/migrations --pattern 'prisma/migrations/*/migration.sql'",
-    "db:d1:migrate:remote": "sh -c 'cf d1 migrations apply \"${CLOUDFLARE_D1_DATABASE_ID:?Set CLOUDFLARE_D1_DATABASE_ID}\" --dir prisma/migrations --pattern \"prisma/migrations/*/migration.sql\"'"
+    "db:d1:migrate:remote": "sh -c 'cf d1 migrations apply \"${CLOUDFLARE_D1_DATABASE_ID:?Set CLOUDFLARE_D1_DATABASE_ID}\" --dir prisma/migrations --pattern \"prisma/migrations/*/migration.sql\"'",
+    "db:d1:seed:local": "sh -c 'cf d1 raw 11111111-1111-4111-8111-111111111111 --local --sql=\"$(cat prisma/seed-cities.sql)\"'",
+    "db:d1:seed:remote": "sh -c 'cf d1 raw \"${CLOUDFLARE_D1_DATABASE_ID:?Set CLOUDFLARE_D1_DATABASE_ID}\" --sql=\"$(cat prisma/seed-cities.sql)\"'",
+    "cf:types": "cf workers types",
+    "dev:vinext": "prisma generate && vite dev --port 3001",
+    "build:vinext": "prisma generate && vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "prisma generate && vinext-cloudflare deploy"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/adapter-d1": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@vinext/cloudflare": "^1.5.1",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",
     "framer-motion": "^12.6.0",
@@ -31,21 +41,28 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.55.0",
+    "react-server-dom-webpack": "^19.3.1",
+    "vinext": "^1.4.8",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.1.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "1.1.0",
     "eslint": "^9.24.0",
     "eslint-config-next": "^15.3.0",
     "prisma": "7.10.1",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "8.3.0"
   }
 }
