@@ -4,7 +4,7 @@ import { UK_CITIES } from "../src/lib/data/locations";
 import { DEMO_INSTALLERS } from "../src/lib/data/installers";
 
 async function main() {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
 
   console.log("Seeding UK cities...");
   for (const city of UK_CITIES) {

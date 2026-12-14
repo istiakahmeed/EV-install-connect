@@ -33,7 +33,7 @@ const INSTALLER_INCLUDE = {
  */
 
 export async function getAllInstallers(): Promise<InstallerRecord[]> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.installer.findMany({
     include: INSTALLER_INCLUDE,
     orderBy: [
@@ -46,7 +46,7 @@ export async function getAllInstallers(): Promise<InstallerRecord[]> {
 }
 
 export async function getSponsoredInstallers(): Promise<InstallerRecord[]> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.installer.findMany({
     where: { isSponsored: true },
     include: INSTALLER_INCLUDE,
@@ -58,7 +58,7 @@ export async function getSponsoredInstallers(): Promise<InstallerRecord[]> {
 export async function getInstallerBySlug(
   slug: string
 ): Promise<InstallerRecord | null> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const row = await prisma.installer.findUnique({
     where: { slug },
     include: INSTALLER_INCLUDE,
@@ -70,7 +70,7 @@ export async function getRelatedInstallers(
   installer: InstallerRecord,
   limit = 3
 ): Promise<InstallerRecord[]> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const [sameCity, sameRegion] = await Promise.all([
     prisma.installer.findMany({
       where: {
@@ -120,7 +120,7 @@ export async function searchInstallers(
     pageSize = 9,
   } = params;
 
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.installer.findMany({
     where: {
       ...(city ? { citySlug: city.toLowerCase() } : {}),
@@ -204,7 +204,7 @@ export async function searchInstallers(
 }
 
 export async function getAllCities(): Promise<CityLocation[]> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.city.findMany();
   return rows
     .map(mapCityRowToLocation)
@@ -219,7 +219,7 @@ export async function getAllCities(): Promise<CityLocation[]> {
 export async function getCityBySlug(
   slug: string
 ): Promise<CityLocation | null> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const row = await prisma.city.findUnique({
     where: { slug: slug.toLowerCase() },
   });
@@ -229,7 +229,7 @@ export async function getCityBySlug(
 export async function getInstallersForCity(
   citySlug: string
 ): Promise<InstallerRecord[]> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.installer.findMany({
     where: { citySlug: citySlug.toLowerCase() },
     include: INSTALLER_INCLUDE,
@@ -242,7 +242,7 @@ export async function getInstallersForCity(
 }
 
 export async function isCityIndexable(city: CityLocation): Promise<boolean> {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const count = await prisma.installer.count({
     where: { citySlug: city.slug },
   });
@@ -252,7 +252,7 @@ export async function isCityIndexable(city: CityLocation): Promise<boolean> {
 export async function getIndexableCities(): Promise<
   Array<{ city: CityLocation; installerCount: number }>
 > {
-  const prisma = getPrisma();
+  const prisma = await getPrisma();
   const rows = await prisma.city.findMany({
     include: {
       _count: { select: { installers: true } },
