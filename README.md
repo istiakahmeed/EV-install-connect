@@ -228,39 +228,58 @@ pnpm dev
 
 Visit [http://localhost:3000](http://localhost:3000) for the main directory and [http://localhost:3000/admin](http://localhost:3000/admin) for the Operations & Verification Console.
 
-### Cloudflare D1 & Workers Setup
+### Production Deployment (Cloudflare Workers + D1 + Turnstile)
 
-`cloudflare.config.ts` declares the `DB` D1 binding, `nodejs_compat`, and Workers Logs + Traces observability. Prisma migrations under `prisma/migrations/*/migration.sql` apply directly to Cloudflare D1:
+`cloudflare.config.ts` and `vite.config.ts` (`vinext` + `@cloudflare/vite-plugin`) build EVInstallConnect directly for Cloudflare Workers with a native `DB` Cloudflare D1 binding (`import("cloudflare:workers")`), `nodejs_compat`, and Workers Logs + Traces observability.
 
 ```bash
-# Export portable SQLite/D1 seed SQL
-pnpm db:d1:export-seed
+# 1. Authenticate Cloudflare CLI
+pnpm exec cf auth login
 
-# Apply Prisma migrations to local Cloudflare D1 simulation
-pnpm db:d1:migrate:local
+# 2. Create production D1 database & set CLOUDFLARE_D1_DATABASE_ID in your env
+pnpm exec cf d1 create --name ev-install-connect-db
 
-# Apply Prisma migrations to a remote Cloudflare D1 database (set CLOUDFLARE_D1_DATABASE_ID)
+# 3. Apply all Prisma SQL migrations to remote D1
+export CLOUDFLARE_D1_DATABASE_ID="<your-d1-uuid>"
 pnpm db:d1:migrate:remote
+
+# 4. Seed production UK city hubs ONLY (zero demo installer listings)
+pnpm db:d1:export-cities-seed
+pnpm db:d1:seed:remote
+
+# 5. Build & deploy Worker (supply production secrets via --secrets-file or Worker secrets)
+pnpm build:vinext
+pnpm deploy:vinext
 ```
+
+Required production secrets & environment variables (see [`.env.example`](.env.example)):
+
+- `ADMIN_ACCESS_KEY` (**required in production** — `/admin` and `/api/admin/*` fail closed with `503` if unset)
+- `NEXT_PUBLIC_SITE_URL` (e.g. `https://evinstallconnect.com`) and `NEXT_PUBLIC_DEMO_MODE=false`
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` (Cloudflare Turnstile bot protection; never include `localhost` in production `TURNSTILE_HOSTNAMES`)
+- `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL` (transactional email & lead dispatch) and/or `NOTIFICATION_WEBHOOK_URL` + `NOTIFICATION_WEBHOOK_SECRET`
 
 ### Available Scripts
 
 | Command | Description |
 | --- | --- |
-| `pnpm dev` | Starts the Next.js development server on `localhost:3000` |
-| `pnpm build` | Runs `prisma generate` and builds the production bundle |
-| `pnpm start` | Serves the production build |
+| `pnpm dev` | Starts Next.js dev server (`localhost:3000`, local SQLite) |
+| `pnpm dev:vinext` | Starts `vinext` dev server inside Cloudflare `workerd` (`localhost:3001`, local D1) |
+| `pnpm build` | Builds Next.js production bundle |
+| `pnpm build:vinext` | Builds Cloudflare Workers + RSC/SSR/Client production bundle |
+| `pnpm start:vinext` | Previews the built Cloudflare Worker locally |
+| `pnpm deploy:vinext` | Deploys the production Worker to Cloudflare |
 | `pnpm typecheck` | Runs strict TypeScript type checking (`tsc --noEmit`) |
 | `pnpm lint` | Runs ESLint with Next.js Core Web Vitals rules |
 | `pnpm db:migrate` | Runs Prisma SQLite migrations locally (`prisma/dev.db`) |
-| `pnpm db:seed` | Seeds 7 UK cities, 15 installers, and 21 certifications |
-| `pnpm db:studio` | Opens Prisma Studio to inspect SQLite records |
-| `pnpm db:d1:export-seed` | Generates `prisma/seed.sql` for Cloudflare D1 |
-| `pnpm db:d1:migrate:local` | Applies Prisma SQL migrations to local Cloudflare D1 simulation |
-| `pnpm db:d1:migrate:remote` | Applies Prisma SQL migrations to remote Cloudflare D1 |
+| `pnpm db:seed` | Seeds 7 UK cities + 15 demonstration installers (local dev/staging) |
+| `pnpm db:seed:cities` | Seeds UK city hubs only (production-safe, zero demo installers) |
+| `pnpm db:d1:export-cities-seed` | Generates `prisma/seed-cities.sql` for production Cloudflare D1 |
+| `pnpm db:d1:migrate:local` / `:remote` | Applies Prisma SQL migrations to local or remote Cloudflare D1 |
+| `pnpm db:d1:seed:local` / `:remote` | Applies production UK city hub seed SQL to local or remote Cloudflare D1 |
 
 ---
 
-## Demonstration Mode Notice
+## Demonstration Mode & Production Readiness
 
-This repository ships with `isDemoMode: true` in [`src/config/site.ts`](src/config/site.ts). Installer profiles are clearly labelled fictional demonstration records illustrating verification states, DNO lookup, postcode coverage, and quote-matching logic. No external emails or personal data dispatches occur in demo mode.
+Demo mode is controlled by `NEXT_PUBLIC_DEMO_MODE` in [`src/config/site.ts`](src/config/site.ts) and defaults to `false` for production. When `NEXT_PUBLIC_DEMO_MODE=true`, the preview banner is displayed and external email/webhook dispatches are suppressed. Any remaining demo records in the database can be cleared in one click from `/admin` (`DELETE /api/admin/demo`).
