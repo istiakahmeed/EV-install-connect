@@ -11,10 +11,17 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import {
+  isClientTurnstileActive,
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/forms/TurnstileWidget";
 
 export function BusinessRegistrationForm() {
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = React.useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const turnstileRef = React.useRef<TurnstileWidgetHandle>(null);
 
   const {
     register,
@@ -45,7 +52,10 @@ export function BusinessRegistrationForm() {
       const res = await fetch("/api/installers/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -59,6 +69,8 @@ export function BusinessRegistrationForm() {
       setSubmittedRef(json.referenceId ?? "EVB-SUBMITTED");
     } catch {
       setServerError("Network error while submitting. Please try again.");
+    } finally {
+      turnstileRef.current?.reset();
     }
   };
 
@@ -220,6 +232,12 @@ export function BusinessRegistrationForm() {
         ) : null}
       </div>
 
+      <TurnstileWidget
+        ref={turnstileRef}
+        action="business_register"
+        onTokenChange={setTurnstileToken}
+      />
+
       {serverError ? (
         <div
           role="alert"
@@ -230,7 +248,11 @@ export function BusinessRegistrationForm() {
         </div>
       ) : null}
 
-      <Button type="submit" variant="primary" disabled={isSubmitting}>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={isSubmitting || (isClientTurnstileActive && !turnstileToken)}
+      >
         {isSubmitting ? "Submitting application..." : "Submit free listing"}
       </Button>
     </form>

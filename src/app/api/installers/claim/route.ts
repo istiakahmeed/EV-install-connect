@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
 import { businessClaimSchema } from "@/lib/validation/forms";
 import { getPrisma } from "@/lib/db/prisma";
+import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import { dispatchAdminAlert } from "@/lib/notifications/mailer";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, {
+    bucket: "business_claim",
+    limit: 3,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (limited) return limited;
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
   try {
-    const body: unknown = await request.json();
-    const parsed = businessClaimSchema.safeParse(body);
+    const parsed = businessClaimSchema.safeParse(parsedBody.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -24,10 +36,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, referenceId: "EVC-RECEIVED" });
     }
 
-    const prisma = getPrisma();
+    const turnstileFailure = await verifyTurnstileToken({
+      request,
+      token: data.turnstileToken,
+      expectedAction: "business_claim",
+    });
+    if (turnstileFailure) return turnstileFailure;
+
+    const prisma = await getPrisma();
     const targetInstaller = await prisma.installer.findUnique({
       where: { slug: data.installerSlug },
-      select: { id: true },
+      select: { id: true, name: true },
     });
 
     const referenceId = `EVC-${Date.now().toString(36).toUpperCase()}`;
@@ -42,6 +61,26 @@ export async function POST(request: Request) {
         businessEmail: data.businessEmail.toLowerCase(),
         verificationNote: data.verificationNote,
         status: "pending",
+      },
+    });
+
+    await dispatchAdminAlert({
+      event: "claim.created",
+      referenceId: created.referenceId,
+      subject: `[Profile Claim ${created.referenceId}] ${targetInstaller?.name ?? created.installerSlug}`,
+      replyTo: created.businessEmail,
+      summaryLines: [
+        `Target listing: ${targetInstaller?.name ?? created.installerSlug}`,
+        `Claimant: ${created.claimantName} (${created.roleInCompany})`,
+        `Business email: ${created.businessEmail}`,
+        `Verification note: ${created.verificationNote}`,
+      ],
+      recipientConfirmation: {
+        to: created.businessEmail,
+        name: created.claimantName,
+        subject: `Profile ownership claim received (${created.referenceId})`,
+        message:
+          "We have logged your profile ownership claim. Our team checks domain email and official company/scheme registers before transferring profile ownership.",
       },
     });
 

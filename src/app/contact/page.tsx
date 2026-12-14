@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, BookOpen, Building2, Mail } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { ContactEnquiryForm } from "@/components/forms/ContactEnquiryForm";
 
 export const metadata: Metadata = {
   title: "Contact EVInstallConnect",
@@ -109,6 +110,28 @@ export default function ContactPage() {
             </p>
           </div>
         </div>
+
+        <section
+          aria-labelledby="contact-form-heading"
+          className="mt-12 grid gap-8 lg:grid-cols-12 lg:items-start"
+        >
+          <div className="lg:col-span-5">
+            <h2
+              id="contact-form-heading"
+              className="text-2xl font-bold tracking-[-0.03em] text-obsidian sm:text-3xl"
+            >
+              Send us a direct message
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink/80">
+              Use this form for UK GDPR data requests, verification enquiries,
+              editorial corrections, or partnership questions. Every submission
+              receives a tracked reference ID.
+            </p>
+          </div>
+          <div className="lg:col-span-7">
+            <ContactEnquiryForm />
+          </div>
+        </section>
       </div>
     </div>
   );

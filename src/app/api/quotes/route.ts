@@ -6,13 +6,25 @@ import {
   extractPostcodeArea,
   normalizeUkPostcode,
 } from "@/lib/utils/postcode";
+import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import { dispatchQuoteNotifications } from "@/lib/notifications/mailer";
 
 const DUPLICATE_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, {
+    bucket: "quotes",
+    limit: 5,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (limited) return limited;
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
   try {
-    const body: unknown = await request.json();
-    const parsed = quoteRequestSchema.safeParse(body);
+    const parsed = quoteRequestSchema.safeParse(parsedBody.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -36,7 +48,14 @@ export async function POST(request: Request) {
       });
     }
 
-    const prisma = getPrisma();
+    const turnstileFailure = await verifyTurnstileToken({
+      request,
+      token: data.turnstileToken,
+      expectedAction: "quote_request",
+    });
+    if (turnstileFailure) return turnstileFailure;
+
+    const prisma = await getPrisma();
     const normalizedPostcode = normalizeUkPostcode(data.postcode);
     const postcodeArea = extractPostcodeArea(normalizedPostcode);
     const dedupeKey = `${data.email.toLowerCase()}|${normalizedPostcode}|${data.installationType}`;
@@ -100,6 +119,20 @@ export async function POST(request: Request) {
       },
     });
 
+    await dispatchQuoteNotifications({
+      referenceId: created.referenceId,
+      postcode: created.postcode,
+      propertyType: created.propertyType,
+      installationType: created.installationType,
+      preferredBrand: created.preferredBrand,
+      timeframe: created.timeframe,
+      fullName: created.fullName,
+      email: created.email,
+      phone: created.phone,
+      projectNotes: created.projectNotes,
+      matchedInstallers: scoredMatches,
+    });
+
     return NextResponse.json(
       {
         ok: true,
@@ -107,7 +140,9 @@ export async function POST(request: Request) {
         postcode: created.postcode,
         submittedAt: created.createdAt.toISOString(),
         auditNote:
-          "Enquiry validated, persisted to SQLite/D1 via Prisma, consent recorded, and matched against installer coverage criteria.",
+          scoredMatches.length > 0
+            ? "Your quote request has been recorded, your consent timestamp logged, and up to three local UK installers covering your postcode have been matched."
+            : "Your quote request and consent have been logged. Our team will check installer coverage in your postcode area and follow up by email.",
         matchedInstallers: scoredMatches.map(({ installer, score }) => ({
           slug: installer.slug,
           name: installer.name,

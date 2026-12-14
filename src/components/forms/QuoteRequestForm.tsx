@@ -16,6 +16,12 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/lib/utils/cn";
+import { siteConfig } from "@/config/site";
+import {
+  isClientTurnstileActive,
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/forms/TurnstileWidget";
 
 interface MatchedInstallerSummary {
   slug: string;
@@ -84,6 +90,8 @@ export function QuoteRequestForm({
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [successData, setSuccessData] =
     React.useState<QuoteSuccessResponse | null>(null);
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const turnstileRef = React.useRef<TurnstileWidgetHandle>(null);
 
   const {
     register,
@@ -151,7 +159,10 @@ export function QuoteRequestForm({
       const response = await fetch("/api/quotes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        }),
       });
       const json = (await response.json()) as {
         ok: boolean;
@@ -179,6 +190,8 @@ export function QuoteRequestForm({
       setServerError(
         "Network error while submitting your enquiry. Please check your connection and try again."
       );
+    } finally {
+      turnstileRef.current?.reset();
     }
   };
 
@@ -241,8 +254,9 @@ export function QuoteRequestForm({
           </div>
         ) : (
           <div className="mt-6 rounded-md border border-border bg-canvas p-4 text-sm text-muted">
-            No demonstration listings currently cover {successData.postcode}.
-            You can browse all UK locations in the directory.
+            {siteConfig.isDemoMode
+              ? `No demonstration listings currently cover ${successData.postcode}. You can browse all UK locations in the directory.`
+              : `No listed installers currently auto-matched ${successData.postcode}. Our team has logged your enquiry and you can browse all UK locations in the directory.`}
           </div>
         )}
 
@@ -532,6 +546,12 @@ export function QuoteRequestForm({
               </span>
             </label>
           </div>
+
+          <TurnstileWidget
+            ref={turnstileRef}
+            action="quote_request"
+            onTokenChange={setTurnstileToken}
+          />
         </div>
       ) : null}
 
@@ -563,7 +583,11 @@ export function QuoteRequestForm({
             Continue
           </Button>
         ) : (
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isSubmitting || (isClientTurnstileActive && !turnstileToken)}
+          >
             {isSubmitting ? "Submitting enquiry..." : "Submit quote request"}
           </Button>
         )}

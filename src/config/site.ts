@@ -1,14 +1,23 @@
+const rawSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
+  "https://evinstallconnect.com";
+
+const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 export const siteConfig = {
   name: "EVInstallConnect",
-  domain: "https://evinstallconnect.com",
+  domain: rawSiteUrl,
   tagline: "Find Trusted EV Charger Installers Near You",
   description:
     "Discover local UK EV charger installation companies, compare their services and verified qualifications, and request installation quotes for your home or business.",
   country: "United Kingdom",
   locale: "en_GB",
-  contactEmail: "hello@evinstallconnect.com",
-  editorialEmail: "editorial@evinstallconnect.com",
-  isDemoMode: true,
+  contactEmail:
+    process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "hello@evinstallconnect.com",
+  editorialEmail:
+    process.env.NEXT_PUBLIC_EDITORIAL_EMAIL?.trim() ||
+    "editorial@evinstallconnect.com",
+  isDemoMode,
   navigation: {
     primary: [
       { label: "Find installers", href: "/installers" },
@@ -52,7 +61,6 @@ export const siteConfig = {
       { label: "About EVInstallConnect", href: "/about" },
       { label: "For installers", href: "/for-installers" },
       { label: "Request a quote", href: "/request-a-quote" },
-      { label: "Admin console", href: "/admin" },
       { label: "Contact", href: "/contact" },
       { label: "Privacy policy", href: "/privacy" },
       { label: "Terms of use", href: "/terms" },
