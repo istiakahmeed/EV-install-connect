@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === "production";
@@ -10,9 +10,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID || undefined,
-    worker: {
+    worker: defineWorker({
       name: isProduction ? "ev-install-connect" : "ev-install-connect-dev",
-      compatibilityDate: "2026-12-15",
+      entrypoint: "vinext/server/fetch-handler",
+      compatibilityDate: "2026-12-08",
       compatibilityFlags: ["nodejs_compat"],
       observability: {
         enabled: true,
@@ -26,12 +27,16 @@ export default defineConfig(({ mode }) => {
           headSamplingRate: 1,
         },
       },
+      assets: {
+        notFoundHandling: "none",
+      },
       env: {
+        ASSETS: bindings.assets(),
         DB: bindings.d1({
           name: databaseName,
           ...(databaseId ? { id: databaseId } : {}),
         }),
       },
-    },
+    }),
   };
 });
