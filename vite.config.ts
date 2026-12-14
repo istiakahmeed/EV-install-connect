@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import vinext from "vinext";
@@ -14,6 +15,14 @@ export default defineConfig({
       },
     }),
   ],
+  resolve: {
+    alias: {
+      "@/generated/prisma/client": path.resolve(
+        import.meta.dirname,
+        "src/generated/prisma-workers/client.ts"
+      ),
+    },
+  },
   build: {
     rolldownOptions: {
       external: [
