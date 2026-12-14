@@ -25,6 +25,8 @@ import { HomeFaq, type FaqItem } from "@/components/home/HomeFaq";
 import { InstallerCta } from "@/components/home/InstallerCta";
 import type { ChargerBrandSlug } from "@/types/installer";
 
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: "Find Trusted UK EV Charger Installers | EVInstallConnect",
   description: siteConfig.description,

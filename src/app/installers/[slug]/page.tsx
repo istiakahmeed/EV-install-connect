@@ -17,6 +17,8 @@ import {
 } from "@/components/installer/InstallerSections";
 import { InstallerCard } from "@/components/directory/InstallerCard";
 
+export const revalidate = 300;
+
 interface InstallerProfilePageProps {
   params: Promise<{ slug: string }>;
 }

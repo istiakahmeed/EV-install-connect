@@ -6,6 +6,8 @@ import {
   getIndexableCities,
 } from "@/lib/data/repository";
 
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [cities, guides, installers] = await Promise.all([
     getIndexableCities(),

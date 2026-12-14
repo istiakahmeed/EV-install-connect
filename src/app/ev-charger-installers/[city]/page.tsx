@@ -15,6 +15,8 @@ import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { CityInstallersList } from "@/components/directory/CityInstallersList";
 import { HomeFaq } from "@/components/home/HomeFaq";
 
+export const revalidate = 300;
+
 interface CityPageProps {
   params: Promise<{ city: string }>;
 }
