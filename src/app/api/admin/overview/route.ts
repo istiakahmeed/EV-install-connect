@@ -5,27 +5,38 @@ import { getActiveDatabaseMode, getPrisma } from "@/lib/db/prisma";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const denied = verifyAdminAccess(request);
+  const denied = await verifyAdminAccess(request);
   if (denied) return denied;
 
   try {
-    const prisma = getPrisma();
+    const [prisma, databaseMode] = await Promise.all([
+      getPrisma(),
+      getActiveDatabaseMode(),
+    ]);
 
     const [
       installers,
-      cityCount,
+      cities,
       quotes,
       registrations,
       claims,
+      contactMessages,
+      totalQuotes,
+      pendingRegistrations,
+      pendingClaims,
+      newContactMessages,
     ] = await Promise.all([
       prisma.installer.findMany({
         include: {
           certifications: true,
           _count: { select: { quoteMatches: true, claims: true } },
         },
-        orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+        orderBy: [{ isDemoRecord: "asc" }, { updatedAt: "desc" }, { name: "asc" }],
       }),
-      prisma.city.count(),
+      prisma.city.findMany({
+        select: { slug: true, name: true, region: true },
+        orderBy: { name: "asc" },
+      }),
       prisma.quoteRequest.findMany({
         include: {
           matches: {
@@ -38,11 +49,11 @@ export async function GET(request: Request) {
           },
         },
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 100,
       }),
       prisma.businessRegistration.findMany({
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 100,
       }),
       prisma.businessClaim.findMany({
         include: {
@@ -57,30 +68,42 @@ export async function GET(request: Request) {
           },
         },
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 100,
       }),
+      prisma.contactMessage.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      prisma.quoteRequest.count(),
+      prisma.businessRegistration.count({ where: { status: "pending" } }),
+      prisma.businessClaim.count({ where: { status: "pending" } }),
+      prisma.contactMessage.count({ where: { status: "new" } }),
     ]);
 
     const verifiedInstallers = installers.filter(
       (item) => item.certificationIndependentlyVerified
     ).length;
+    const demoInstallers = installers.filter((item) => item.isDemoRecord).length;
 
     return NextResponse.json({
       ok: true,
-      databaseMode: getActiveDatabaseMode(),
+      databaseMode,
       counts: {
         installers: installers.length,
+        liveInstallers: installers.length - demoInstallers,
+        demoInstallers,
         verifiedInstallers,
-        cities: cityCount,
-        quotes: quotes.length,
-        pendingRegistrations: registrations.filter(
-          (r) => r.status === "pending"
-        ).length,
-        pendingClaims: claims.filter((c) => c.status === "pending").length,
+        cities: cities.length,
+        quotes: totalQuotes,
+        pendingRegistrations,
+        pendingClaims,
+        newContactMessages,
       },
+      cities,
       quotes,
       registrations,
       claims,
+      contactMessages,
       installers,
     });
   } catch (error) {

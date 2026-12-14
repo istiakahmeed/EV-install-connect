@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyAdminAccess } from "@/lib/auth/admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { parseJsonBody } from "@/lib/security/rate-limit";
 
 const updateQuoteSchema = z.object({
   status: z.enum(["new", "matched", "contacted", "closed"]),
@@ -11,13 +12,15 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = verifyAdminAccess(request);
+  const denied = await verifyAdminAccess(request);
   if (denied) return denied;
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
   try {
     const { id } = await context.params;
-    const body: unknown = await request.json();
-    const parsed = updateQuoteSchema.safeParse(body);
+    const parsed = updateQuoteSchema.safeParse(parsedBody.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -26,7 +29,19 @@ export async function PATCH(
       );
     }
 
-    const prisma = getPrisma();
+    const prisma = await getPrisma();
+    const existing = await prisma.quoteRequest.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { ok: false, error: "Quote request not found." },
+        { status: 404 }
+      );
+    }
+
     const updated = await prisma.quoteRequest.update({
       where: { id },
       data: { status: parsed.data.status },

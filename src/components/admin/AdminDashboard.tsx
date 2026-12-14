@@ -9,18 +9,29 @@ import {
   ChevronDown,
   ChevronRight,
   Database,
+  Download,
   FileCheck2,
   Inbox,
   KeyRound,
   LayoutGrid,
+  LogOut,
+  Mail,
   Menu,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  Trash2,
   X,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import {
+  InstallerEditorModal,
+  type EditableInstallerData,
+} from "@/components/admin/InstallerEditorModal";
 
 interface AdminQuoteMatch {
   id: string;
@@ -66,6 +77,7 @@ interface AdminRegistration {
   segments: string;
   websiteUrl: string | null;
   status: string;
+  reviewNotes: string | null;
   approvedInstallerSlug: string | null;
   createdAt: string;
 }
@@ -79,6 +91,7 @@ interface AdminClaim {
   businessEmail: string;
   verificationNote: string;
   status: string;
+  reviewNotes: string | null;
   createdAt: string;
   installer: {
     id: string;
@@ -89,12 +102,36 @@ interface AdminClaim {
   } | null;
 }
 
+interface AdminContactMessage {
+  id: string;
+  referenceId: string;
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
 interface AdminInstaller {
   id: string;
   slug: string;
   name: string;
+  citySlug: string;
   cityName: string;
   region: string;
+  shortDescription: string;
+  description: string;
+  postcodeAreasJson: string;
+  serviceAreasJson: string;
+  segmentsJson: string;
+  servicesJson: string;
+  chargerBrandsJson: string;
+  websiteUrl: string | null;
+  phoneDisplay: string | null;
+  emailDisplay: string | null;
+  openingHoursSummary: string | null;
+  registrationNote: string;
   isDemoRecord: boolean;
   companyClaimed: boolean;
   companyRegistrationChecked: boolean;
@@ -116,18 +153,26 @@ interface AdminInstaller {
 
 interface OverviewPayload {
   ok: boolean;
-  databaseMode: "local-sqlite" | "cloudflare-d1-http";
+  databaseMode:
+    | "local-sqlite"
+    | "cloudflare-d1-http"
+    | "cloudflare-d1-binding";
   counts: {
     installers: number;
+    liveInstallers: number;
+    demoInstallers: number;
     verifiedInstallers: number;
     cities: number;
     quotes: number;
     pendingRegistrations: number;
     pendingClaims: number;
+    newContactMessages: number;
   };
+  cities: Array<{ slug: string; name: string; region: string }>;
   quotes: AdminQuote[];
   registrations: AdminRegistration[];
   claims: AdminClaim[];
+  contactMessages: AdminContactMessage[];
   installers: AdminInstaller[];
 }
 
@@ -136,9 +181,17 @@ type AdminSection =
   | "quotes"
   | "registrations"
   | "claims"
+  | "contacts"
   | "verification";
 
-const STORAGE_KEY = "evic_admin_access_key";
+function safeParseArray(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 const SECTION_META: Record<
   AdminSection,
@@ -164,10 +217,15 @@ const SECTION_META: Record<
     subtitle:
       "Verify domain email and company records before granting contractor listing ownership.",
   },
-  verification: {
-    label: "Four-part verification matrix",
+  contacts: {
+    label: "Contact enquiries",
     subtitle:
-      "Manage independent audit checks separately from optional sponsored placement flags.",
+      "Review general directory messages, editorial updates, and UK GDPR data requests.",
+  },
+  verification: {
+    label: "Directory & verification matrix",
+    subtitle:
+      "Create or edit UK installers and manage independent 4-part audit checks separately from sponsored placements.",
   },
 };
 
@@ -258,10 +316,17 @@ function TactileSwitch({
   );
 }
 
-export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
-  const [adminKey, setAdminKey] = React.useState<string>("");
+export function AdminDashboard({
+  keyRequired,
+  notConfigured = false,
+}: {
+  keyRequired: boolean;
+  notConfigured?: boolean;
+}) {
   const [keyInput, setKeyInput] = React.useState<string>("");
   const [needsAuth, setNeedsAuth] = React.useState<boolean>(keyRequired);
+  const [serverNotConfigured, setServerNotConfigured] =
+    React.useState<boolean>(notConfigured);
   const [data, setData] = React.useState<OverviewPayload | null>(null);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -275,62 +340,67 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
   const [expandedQuoteId, setExpandedQuoteId] = React.useState<string | null>(
     null
   );
+  const [reviewNotesMap, setReviewNotesMap] = React.useState<
+    Record<string, string>
+  >({});
+  const [editorOpen, setEditorOpen] = React.useState<boolean>(false);
+  const [editingInstaller, setEditingInstaller] =
+    React.useState<EditableInstallerData | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = React.useState<boolean>(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
-  const authHeaders = React.useCallback(
-    (overrideKey?: string): HeadersInit => {
-      const k = overrideKey ?? adminKey;
-      return k
-        ? { "Content-Type": "application/json", "x-admin-key": k }
-        : { "Content-Type": "application/json" };
-    },
-    [adminKey]
-  );
+  const jsonHeaders: HeadersInit = { "Content-Type": "application/json" };
 
-  const loadOverview = React.useCallback(
-    async (overrideKey?: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/admin/overview", {
-          headers: authHeaders(overrideKey),
-          cache: "no-store",
-        });
-        const json = await res.json();
-        if (res.status === 401 && json.requiresKey) {
-          setNeedsAuth(true);
-          setData(null);
-          return;
-        }
-        if (!res.ok || !json.ok) {
-          throw new Error(json.error || "Unable to load admin records.");
-        }
-        setNeedsAuth(false);
-        setData(json as OverviewPayload);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Unable to reach admin API."
-        );
-      } finally {
-        setLoading(false);
+  const loadOverview = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/overview", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
+      if (res.status === 503 && json.notConfigured) {
+        setServerNotConfigured(true);
+        setNeedsAuth(true);
+        setData(null);
+        return;
       }
-    },
-    [authHeaders]
-  );
+      if (res.status === 401 && json.requiresKey) {
+        setNeedsAuth(true);
+        setData(null);
+        return;
+      }
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to load admin records.");
+      }
+      setServerNotConfigured(false);
+      setNeedsAuth(false);
+      setData(json as OverviewPayload);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to reach admin API."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   React.useEffect(() => {
-    const saved =
-      typeof window !== "undefined"
-        ? window.sessionStorage.getItem(STORAGE_KEY) || ""
-        : "";
-    if (saved) {
-      setAdminKey(saved);
-      setKeyInput(saved);
+    if (!notConfigured) {
+      void loadOverview();
+    } else {
+      setLoading(false);
     }
-    void loadOverview(saved);
-  }, [loadOverview]);
+  }, [loadOverview, notConfigured]);
 
   // Cmd/Ctrl+K quick search focus
   React.useEffect(() => {
@@ -352,12 +422,49 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
 
   async function handleUnlock(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = keyInput.trim();
-    setAdminKey(trimmed);
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem(STORAGE_KEY, trimmed);
+    setError(null);
+    setBusyId("login");
+    try {
+      const res = await fetch("/api/admin/session", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: jsonHeaders,
+        body: JSON.stringify({ key: keyInput.trim() }),
+      });
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
+      if (res.status === 503 && json.notConfigured) {
+        setServerNotConfigured(true);
+        return;
+      }
+      if (!res.ok || !json.ok) {
+        setError(json.error || "Invalid admin access key.");
+        return;
+      }
+      setKeyInput("");
+      setNeedsAuth(false);
+      await loadOverview();
+    } catch {
+      setError("Network error while verifying admin access key.");
+    } finally {
+      setBusyId(null);
     }
-    await loadOverview(trimmed);
+  }
+
+  async function handleSignOut() {
+    await fetch("/api/admin/session", {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    setData(null);
+    setNeedsAuth(true);
+    setToast(null);
   }
 
   async function updateQuoteStatus(id: string, status: string) {
@@ -365,15 +472,50 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     try {
       const res = await fetch(`/api/admin/quotes/${id}`, {
         method: "PATCH",
-        headers: authHeaders(),
+        credentials: "same-origin",
+        headers: jsonHeaders,
         body: JSON.stringify({ status }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
       setToast(`Quote status saved as ${status}.`);
       await loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Quote update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function updateContactStatus(id: string, status: string) {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/admin/contacts/${id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: jsonHeaders,
+        body: JSON.stringify({ status }),
+      });
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
+      setToast(`Contact enquiry marked ${status.replace("_", " ")}.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Contact update failed.");
     } finally {
       setBusyId(null);
     }
@@ -387,10 +529,21 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     try {
       const res = await fetch(`/api/admin/registrations/${id}`, {
         method: "PATCH",
-        headers: authHeaders(),
-        body: JSON.stringify({ status }),
+        credentials: "same-origin",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          status,
+          reviewNotes: reviewNotesMap[id]?.trim() || undefined,
+        }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
       setToast(
         status === "approved" && json.approvedInstallerSlug
@@ -412,10 +565,21 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     try {
       const res = await fetch(`/api/admin/claims/${id}`, {
         method: "PATCH",
-        headers: authHeaders(),
-        body: JSON.stringify({ status }),
+        credentials: "same-origin",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          status,
+          reviewNotes: reviewNotesMap[id]?.trim() || undefined,
+        }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
       setToast(
         status === "approved"
@@ -445,11 +609,19 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
         `/api/admin/installers/${installer.id}/verification`,
         {
           method: "PATCH",
-          headers: authHeaders(),
+          credentials: "same-origin",
+          headers: jsonHeaders,
           body: JSON.stringify({ [field]: !installer[field] }),
         }
       );
-      const json = await res.json();
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
       setToast(
         `Saved audit update for ${installer.name.replace(" (Demo Listing)", "")}.`
@@ -471,7 +643,8 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
         `/api/admin/installers/${installer.id}/verification`,
         {
           method: "PATCH",
-          headers: authHeaders(),
+          credentials: "same-origin",
+          headers: jsonHeaders,
           body: JSON.stringify({
             companyClaimed: true,
             companyRegistrationChecked: true,
@@ -480,7 +653,14 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           }),
         }
       );
-      const json = await res.json();
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
       setToast(
         `All 4 audit checks verified for ${installer.name.replace(" (Demo Listing)", "")}.`
@@ -493,6 +673,101 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function deleteInstaller(installer: AdminInstaller) {
+    const cleanName = installer.name.replace(" (Demo Listing)", "");
+    if (!window.confirm(`Permanently delete "${cleanName}" from the directory?`)) {
+      return;
+    }
+    setBusyId(`${installer.id}:delete`);
+    try {
+      const res = await fetch(`/api/admin/installers/${installer.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Delete failed.");
+      setToast(`Removed ${cleanName} from the directory.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete installer.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function purgeDemoListings() {
+    if (
+      !window.confirm(
+        `Delete all ${data?.counts.demoInstallers ?? 0} demonstration installer profiles? Live listings and city hubs will not be affected.`
+      )
+    ) {
+      return;
+    }
+    setBusyId("purge-demo");
+    try {
+      const res = await fetch("/api/admin/demo", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json = (await res.json()) as Partial<OverviewPayload> & {
+        ok?: boolean;
+        error?: string;
+        notConfigured?: boolean;
+        requiresKey?: boolean;
+        approvedInstallerSlug?: string | null;
+        deletedCount?: number;
+      };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Purge failed.");
+      setToast(`Purged ${json.deletedCount} demonstration installer profiles.`);
+      await loadOverview();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to purge demo records."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function openEditModal(installer: AdminInstaller) {
+    setEditingInstaller({
+      id: installer.id,
+      name: installer.name,
+      slug: installer.slug,
+      citySlug: installer.citySlug,
+      shortDescription: installer.shortDescription,
+      description: installer.description,
+      postcodeAreas: safeParseArray(installer.postcodeAreasJson),
+      serviceAreas: safeParseArray(installer.serviceAreasJson),
+      segments: safeParseArray(installer.segmentsJson).filter(
+        (s): s is "residential" | "commercial" =>
+          s === "residential" || s === "commercial"
+      ),
+      services: safeParseArray(installer.servicesJson),
+      chargerBrands: safeParseArray(installer.chargerBrandsJson),
+      websiteUrl: installer.websiteUrl,
+      phoneDisplay: installer.phoneDisplay,
+      emailDisplay: installer.emailDisplay,
+      openingHoursSummary: installer.openingHoursSummary,
+      registrationNote: installer.registrationNote,
+      isDemoRecord: installer.isDemoRecord,
+      isSponsored: installer.isSponsored,
+      companyClaimed: installer.companyClaimed,
+      companyRegistrationChecked: installer.companyRegistrationChecked,
+      certificationIndependentlyVerified:
+        installer.certificationIndependentlyVerified,
+      contactDetailsConfirmed: installer.contactDetailsConfirmed,
+    });
+    setEditorOpen(true);
   }
 
   const q = searchQuery.trim().toLowerCase();
@@ -530,6 +805,19 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
         item.installerSlug.toLowerCase().includes(q) ||
         item.claimantName.toLowerCase().includes(q) ||
         item.businessEmail.toLowerCase().includes(q) ||
+        item.referenceId.toLowerCase().includes(q)
+    );
+  }, [data, q]);
+
+  const filteredContacts = React.useMemo(() => {
+    if (!data) return [];
+    if (!q) return data.contactMessages;
+    return data.contactMessages.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q) ||
+        item.topic.toLowerCase().includes(q) ||
+        item.message.toLowerCase().includes(q) ||
         item.referenceId.toLowerCase().includes(q)
     );
   }, [data, q]);
@@ -585,6 +873,42 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
     };
   }, [data]);
 
+  if (serverNotConfigured) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-obsidian px-4">
+        <div className="w-full max-w-md rounded-[26px] border border-white/12 bg-white p-7 text-obsidian shadow-2xl">
+          <div className="flex items-center gap-2.5 text-sm font-bold text-obsidian">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-700">
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="leading-none">Admin Console Locked</p>
+              <p className="mt-1 text-[11px] font-medium text-muted">
+                Production fail-closed safeguard active
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-muted">
+            Set the{" "}
+            <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian ring-1 ring-border">
+              ADMIN_ACCESS_KEY
+            </code>{" "}
+            secret in your Cloudflare Worker or hosting environment to enable
+            operations access.
+          </p>
+          <div className="mt-5">
+            <Link
+              href="/"
+              className="inline-flex h-10 items-center justify-center rounded-full bg-obsidian px-5 text-xs font-bold text-white hover:bg-forest"
+            >
+              Return to directory
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (needsAuth) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-obsidian px-4">
@@ -605,7 +929,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian ring-1 ring-border">
               ADMIN_ACCESS_KEY
             </code>{" "}
-            to unlock verification and lead queues.
+            to start an encrypted HttpOnly admin session.
           </p>
           <form onSubmit={handleUnlock} className="mt-5 space-y-3">
             <input
@@ -621,9 +945,10 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             ) : null}
             <button
               type="submit"
-              className="h-11 w-full rounded-full bg-obsidian px-4 text-xs font-bold text-white transition-colors hover:bg-forest cursor-pointer"
+              disabled={busyId === "login"}
+              className="h-11 w-full rounded-full bg-obsidian px-4 text-xs font-bold text-white transition-colors hover:bg-forest cursor-pointer disabled:opacity-50"
             >
-              Unlock console
+              {busyId === "login" ? "Verifying..." : "Sign in to console"}
             </button>
           </form>
         </div>
@@ -657,8 +982,14 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
       badge: data?.counts.pendingClaims,
     },
     {
+      id: "contacts",
+      label: "Contact inbox",
+      icon: Mail,
+      badge: data?.counts.newContactMessages,
+    },
+    {
       id: "verification",
-      label: "4-Part verification",
+      label: "Directory & audit",
       icon: ShieldCheck,
       badge: data?.counts.installers,
     },
@@ -753,9 +1084,11 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
             <div className="flex items-center gap-2 font-bold text-white">
               <span className="h-2 w-2 rounded-full bg-aqua" />
               <span>
-                {data?.databaseMode === "cloudflare-d1-http"
-                  ? "Cloudflare D1"
-                  : "Local SQLite"}
+                {data?.databaseMode === "cloudflare-d1-binding"
+                  ? "Cloudflare D1 (Binding)"
+                  : data?.databaseMode === "cloudflare-d1-http"
+                    ? "Cloudflare D1 HTTP"
+                    : "Local SQLite"}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-white/60">
@@ -788,6 +1121,16 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           <span>Test quote form</span>
           <ArrowUpRight className="h-3.5 w-3.5 text-white/50" />
         </Link>
+        {keyRequired ? (
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-red-300 transition-colors hover:bg-white/[0.06] hover:text-red-200 cursor-pointer"
+          >
+            <span>Sign out</span>
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -890,13 +1233,31 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-bold text-obsidian">
-              <Database className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
-              <span>
-                {data?.databaseMode === "cloudflare-d1-http"
-                  ? "Cloudflare D1 HTTP"
-                  : "SQLite · prisma/dev.db"}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {section === "quotes" ||
+              section === "registrations" ||
+              section === "contacts" ||
+              section === "verification" ? (
+                <a
+                  href={`/api/admin/export?type=${
+                    section === "verification" ? "installers" : section
+                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-white px-3.5 py-1.5 text-xs font-bold text-obsidian hover:border-obsidian"
+                >
+                  <Download className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+                  <span>Export CSV</span>
+                </a>
+              ) : null}
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-bold text-obsidian">
+                <Database className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
+                <span>
+                  {data?.databaseMode === "cloudflare-d1-binding"
+                    ? "Cloudflare D1 Binding"
+                    : data?.databaseMode === "cloudflare-d1-http"
+                      ? "Cloudflare D1 HTTP"
+                      : "SQLite · prisma/dev.db"}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -918,6 +1279,33 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           {error ? (
             <div className="mt-4 rounded-2xl bg-red-100 px-4 py-2.5 text-xs font-bold text-red-900">
               {error}
+            </div>
+          ) : null}
+
+          {data && data.counts.demoInstallers > 0 ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-blush/65 px-4 py-3 text-xs text-obsidian">
+              <div>
+                <span className="font-bold">
+                  {data.counts.demoInstallers} demonstration installer{" "}
+                  {data.counts.demoInstallers === 1 ? "profile" : "profiles"} in database
+                </span>
+                <span className="ml-2 text-obsidian/75">
+                  Purge sample listings before launching with live UK contractors.
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={busyId === "purge-demo"}
+                onClick={() => void purgeDemoListings()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-3.5 py-1.5 text-xs font-bold text-white hover:bg-forest cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-aqua" aria-hidden="true" />
+                <span>
+                  {busyId === "purge-demo"
+                    ? "Purging..."
+                    : "Purge demo listings"}
+                </span>
+              </button>
             </div>
           ) : null}
 
@@ -1482,7 +1870,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                             <StatusTag status={reg.status} />
                           </td>
                           <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-2">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
                               {reg.approvedInstallerSlug ? (
                                 <Link
                                   href={`/installers/${reg.approvedInstallerSlug}`}
@@ -1494,6 +1882,19 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                               ) : null}
                               {reg.status === "pending" ? (
                                 <>
+                                  <input
+                                    type="text"
+                                    value={reviewNotesMap[reg.id] ?? ""}
+                                    onChange={(e) =>
+                                      setReviewNotesMap((prev) => ({
+                                        ...prev,
+                                        [reg.id]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Optional review note..."
+                                    aria-label={`Review note for ${reg.companyName}`}
+                                    className="h-8 w-40 rounded-full border border-border-strong bg-canvas px-3 text-[11px] text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
+                                  />
                                   <button
                                     type="button"
                                     disabled={busyId === reg.id}
@@ -1521,6 +1922,10 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                     Reject
                                   </button>
                                 </>
+                              ) : reg.reviewNotes ? (
+                                <span className="max-w-[180px] truncate text-[11px] text-muted" title={reg.reviewNotes}>
+                                  {reg.reviewNotes}
+                                </span>
                               ) : null}
                             </div>
                           </td>
@@ -1607,7 +2012,20 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                           </td>
                           <td className="px-5 py-3.5 text-right">
                             {claim.status === "pending" ? (
-                              <div className="inline-flex items-center gap-2">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                <input
+                                  type="text"
+                                  value={reviewNotesMap[claim.id] ?? ""}
+                                  onChange={(e) =>
+                                    setReviewNotesMap((prev) => ({
+                                      ...prev,
+                                      [claim.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Optional review note..."
+                                  aria-label={`Review note for ${claim.referenceId}`}
+                                  className="h-8 w-40 rounded-full border border-border-strong bg-canvas px-3 text-[11px] text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
+                                />
                                 <button
                                   type="button"
                                   disabled={busyId === claim.id}
@@ -1630,10 +2048,93 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[11px] font-medium text-muted">
-                                Reviewed
+                              <span
+                                className="text-[11px] font-medium text-muted"
+                                title={claim.reviewNotes ?? undefined}
+                              >
+                                {claim.reviewNotes ? claim.reviewNotes : "Reviewed"}
                               </span>
                             )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* SECTION 4B: CONTACT INBOX */}
+          {data && section === "contacts" ? (
+            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
+              {filteredContacts.length === 0 ? (
+                <div className="p-12 text-center">
+                  <p className="text-sm font-bold text-obsidian">
+                    No contact enquiries yet
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    Messages submitted on /contact appear here with topic tags
+                    and status controls.
+                  </p>
+                  <Link
+                    href="/contact"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
+                  >
+                    <span>Open contact page</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
+                      <tr>
+                        <th className="px-5 py-3">Reference &amp; Sender</th>
+                        <th className="px-4 py-3">Topic</th>
+                        <th className="px-4 py-3">Message</th>
+                        <th className="px-4 py-3">Received</th>
+                        <th className="px-5 py-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredContacts.map((msg) => (
+                        <tr
+                          key={msg.id}
+                          className="transition-colors hover:bg-canvas/70"
+                        >
+                          <td className="px-5 py-3.5">
+                            <p className="font-bold text-obsidian">{msg.name}</p>
+                            <p className="text-[11px] text-muted">{msg.email}</p>
+                            <p className="font-mono text-[10px] text-muted">
+                              {msg.referenceId}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] font-bold text-obsidian ring-1 ring-border">
+                              {msg.topic}
+                            </span>
+                          </td>
+                          <td className="max-w-md px-4 py-3.5 text-ink/85">
+                            {msg.message}
+                          </td>
+                          <td className="px-4 py-3.5 text-muted tabular-nums">
+                            {formatShortDate(msg.createdAt)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <select
+                              aria-label={`Status for ${msg.referenceId}`}
+                              value={msg.status}
+                              disabled={busyId === msg.id}
+                              onChange={(e) =>
+                                void updateContactStatus(msg.id, e.target.value)
+                              }
+                              className="rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian focus:border-obsidian focus:outline-none cursor-pointer"
+                            >
+                              <option value="new">New</option>
+                              <option value="in_progress">In progress</option>
+                              <option value="resolved">Resolved</option>
+                            </select>
                           </td>
                         </tr>
                       ))}
@@ -1647,7 +2148,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           {/* SECTION 5: FOUR-PART VERIFICATION MATRIX */}
           {data && section === "verification" ? (
             <div className="mt-6 space-y-4">
-              {/* Quick City & Audit Filters */}
+              {/* Quick City, Audit Filters & Add Installer */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {["all", ...uniqueCities].map((city) => {
@@ -1670,28 +2171,42 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                   })}
                 </div>
 
-                <div className="inline-flex rounded-full border border-border bg-white p-1 text-xs">
-                  {(
-                    [
-                      { id: "all", label: "All" },
-                      { id: "needs_review", label: "Needs checks (<4/4)" },
-                      { id: "sponsored", label: "Sponsored" },
-                    ] as const
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setAuditFilter(f.id)}
-                      className={cn(
-                        "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
-                        auditFilter === f.id
-                          ? "bg-obsidian text-aqua"
-                          : "text-muted hover:text-obsidian"
-                      )}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-full border border-border bg-white p-1 text-xs">
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "needs_review", label: "Needs checks (<4/4)" },
+                        { id: "sponsored", label: "Sponsored" },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setAuditFilter(f.id)}
+                        className={cn(
+                          "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
+                          auditFilter === f.id
+                            ? "bg-obsidian text-aqua"
+                            : "text-muted hover:text-obsidian"
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingInstaller(null);
+                      setEditorOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-bold text-white hover:bg-forest cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-aqua" aria-hidden="true" />
+                    <span>Add live installer</span>
+                  </button>
                 </div>
               </div>
 
@@ -1709,6 +2224,7 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                         <th className="border-l border-border px-4 py-3 text-center">
                           Sponsored Ad
                         </th>
+                        <th className="px-4 py-3 text-right">Manage</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -1847,6 +2363,32 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
                                 />
                               </div>
                             </td>
+
+                            <td className="px-4 py-3.5 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(installer)}
+                                  className="rounded-full border border-border-strong bg-white p-1.5 text-obsidian hover:border-obsidian cursor-pointer"
+                                  aria-label={`Edit ${cleanName}`}
+                                  title="Edit installer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    busyId === `${installer.id}:delete`
+                                  }
+                                  onClick={() => void deleteInstaller(installer)}
+                                  className="rounded-full border border-border-strong bg-white p-1.5 text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-45"
+                                  aria-label={`Delete ${cleanName}`}
+                                  title="Delete installer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1858,6 +2400,17 @@ export function AdminDashboard({ keyRequired }: { keyRequired: boolean }) {
           ) : null}
         </div>
       </div>
+
+      <InstallerEditorModal
+        open={editorOpen}
+        initial={editingInstaller}
+        cities={data?.cities ?? []}
+        onClose={() => setEditorOpen(false)}
+        onSaved={(message) => {
+          setToast(message);
+          void loadOverview();
+        }}
+      />
     </div>
   );
 }

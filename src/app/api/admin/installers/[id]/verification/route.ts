@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifyAdminAccess } from "@/lib/auth/admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { parseJsonBody } from "@/lib/security/rate-limit";
 
 const updateVerificationSchema = z.object({
   companyClaimed: z.boolean().optional(),
@@ -10,19 +11,22 @@ const updateVerificationSchema = z.object({
   certificationIndependentlyVerified: z.boolean().optional(),
   contactDetailsConfirmed: z.boolean().optional(),
   isSponsored: z.boolean().optional(),
+  isDemoRecord: z.boolean().optional(),
 });
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = verifyAdminAccess(request);
+  const denied = await verifyAdminAccess(request);
   if (denied) return denied;
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
   try {
     const { id } = await context.params;
-    const body: unknown = await request.json();
-    const parsed = updateVerificationSchema.safeParse(body);
+    const parsed = updateVerificationSchema.safeParse(parsedBody.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -31,7 +35,7 @@ export async function PATCH(
       );
     }
 
-    const prisma = getPrisma();
+    const prisma = await getPrisma();
     const existing = await prisma.installer.findUnique({
       where: { id },
       select: {
@@ -85,6 +89,7 @@ export async function PATCH(
     revalidatePath("/installers");
     revalidatePath(`/installers/${existing.slug}`);
     revalidatePath(`/ev-charger-installers/${existing.citySlug}`);
+    revalidatePath("/sitemap.xml");
 
     return NextResponse.json({ ok: true, installer: updated });
   } catch (error) {

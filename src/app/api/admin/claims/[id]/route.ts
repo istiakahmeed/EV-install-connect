@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifyAdminAccess } from "@/lib/auth/admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { parseJsonBody } from "@/lib/security/rate-limit";
 
 const reviewClaimSchema = z.object({
   status: z.enum(["approved", "rejected", "pending"]),
@@ -13,13 +14,15 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = verifyAdminAccess(request);
+  const denied = await verifyAdminAccess(request);
   if (denied) return denied;
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
 
   try {
     const { id } = await context.params;
-    const body: unknown = await request.json();
-    const parsed = reviewClaimSchema.safeParse(body);
+    const parsed = reviewClaimSchema.safeParse(parsedBody.data);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -28,7 +31,7 @@ export async function PATCH(
       );
     }
 
-    const prisma = getPrisma();
+    const prisma = await getPrisma();
     const existing = await prisma.businessClaim.findUnique({
       where: { id },
     });
@@ -49,14 +52,13 @@ export async function PATCH(
     });
 
     if (parsed.data.status === "approved") {
-      const target =
-        existing.installerId
-          ? await prisma.installer.findUnique({
-              where: { id: existing.installerId },
-            })
-          : await prisma.installer.findUnique({
-              where: { slug: existing.installerSlug },
-            });
+      const target = existing.installerId
+        ? await prisma.installer.findUnique({
+            where: { id: existing.installerId },
+          })
+        : await prisma.installer.findUnique({
+            where: { slug: existing.installerSlug },
+          });
 
       if (target) {
         const today = new Date().toISOString().slice(0, 10);
@@ -70,11 +72,13 @@ export async function PATCH(
           },
         });
         revalidatePath(`/installers/${target.slug}`);
+        revalidatePath(`/ev-charger-installers/${target.citySlug}`);
       }
     }
 
     revalidatePath("/");
     revalidatePath("/installers");
+    revalidatePath("/sitemap.xml");
 
     return NextResponse.json({ ok: true, claim: updated });
   } catch (error) {

@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { isAdminKeyRequired } from "@/lib/auth/admin";
+import {
+  isAdminConfigured,
+  isAdminKeyRequired,
+  isProductionEnvironment,
+} from "@/lib/auth/admin";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 
 export const metadata: Metadata = {
@@ -15,5 +19,11 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function AdminPage() {
-  return <AdminDashboard keyRequired={isAdminKeyRequired()} />;
+  const notConfigured = isProductionEnvironment() && !isAdminConfigured();
+  return (
+    <AdminDashboard
+      keyRequired={isAdminKeyRequired()}
+      notConfigured={notConfigured}
+    />
+  );
 }
