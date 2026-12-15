@@ -45,6 +45,7 @@ export default defineConfig(({ mode }) => {
           name: databaseName,
           ...(databaseId ? { id: databaseId } : {}),
         }),
+        EMAIL: bindings.sendEmail(),
         NEXT_PUBLIC_SITE_URL: bindings.text(
           process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
             "https://evinstallconnect.com"

@@ -10,24 +10,64 @@ export interface EmailMessage {
 }
 
 export interface DispatchSummary {
-  channel: "resend" | "webhook" | "log-only";
+  channel: "cloudflare-email" | "webhook" | "log-only";
   delivered: boolean;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+interface CloudflareEmailAddress {
+  email: string;
+  name: string;
 }
 
-function getEmailFrom(): string {
+interface CloudflareSendEmailBinding {
+  send(message: {
+    to: string | string[];
+    from: string | CloudflareEmailAddress;
+    subject: string;
+    text: string;
+    html: string;
+    replyTo?: string;
+  }): Promise<{ messageId?: string } | void>;
+}
+
+function isCloudflareWorkersRuntime(): boolean {
   return (
-    process.env.EMAIL_FROM?.trim() ||
-    `${siteConfig.name} <noreply@evinstallconnect.com>`
+    typeof navigator !== "undefined" &&
+    navigator.userAgent === "Cloudflare-Workers"
   );
+}
+
+async function resolveSendEmailBinding(): Promise<CloudflareSendEmailBinding | null> {
+  if (!isCloudflareWorkersRuntime()) {
+    return null;
+  }
+
+  try {
+    const cfWorkers = (await import(
+      /* webpackIgnore: true */ "cloudflare:workers"
+    )) as { env?: { EMAIL?: CloudflareSendEmailBinding } };
+    return cfWorkers?.env?.EMAIL ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function parseEmailFrom(): string | CloudflareEmailAddress {
+  const raw =
+    process.env.EMAIL_FROM?.trim() ||
+    `${siteConfig.name} <noreply@evinstallconnect.com>`;
+  const match = raw.match(/^\s*(.+?)\s*<([^<>]+)>\s*$/);
+  if (match?.[1] && match[2]) {
+    const name = match[1].trim().replace(/^["']|["']$/g, "");
+    const email = match[2].trim();
+    if (name && email) {
+      return { email, name };
+    }
+    if (email) {
+      return email;
+    }
+  }
+  return raw;
 }
 
 function getAdminNotificationEmail(): string {
@@ -36,45 +76,38 @@ function getAdminNotificationEmail(): string {
   );
 }
 
-async function sendViaResend(message: EmailMessage): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) return false;
-
+async function sendViaCloudflareEmail(
+  binding: CloudflareSendEmailBinding,
+  message: EmailMessage
+): Promise<boolean> {
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(8_000),
-      body: JSON.stringify({
-        from: getEmailFrom(),
-        to: Array.isArray(message.to) ? message.to : [message.to],
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-        ...(message.replyTo ? { reply_to: message.replyTo } : {}),
-      }),
+    const result = await binding.send({
+      from: parseEmailFrom(),
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      ...(message.replyTo ? { replyTo: message.replyTo } : {}),
     });
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.error(
-        JSON.stringify({
-          event: "resend_dispatch_failed",
-          status: response.status,
-          detail: detail.slice(0, 300),
-        })
-      );
-      return false;
-    }
+    console.info(
+      JSON.stringify({
+        event: "cloudflare_email_sent",
+        messageId:
+          result && typeof result === "object" && "messageId" in result
+            ? result.messageId ?? null
+            : null,
+        subject: message.subject,
+      })
+    );
     return true;
   } catch (error) {
+    const err = error as Error & { code?: string };
     console.error(
       JSON.stringify({
-        event: "resend_dispatch_error",
-        message: error instanceof Error ? error.message : String(error),
+        event: "cloudflare_email_error",
+        code: err?.code ?? null,
+        message: err instanceof Error ? err.message : String(error),
+        subject: message.subject,
       })
     );
     return false;
@@ -156,6 +189,15 @@ async function sendViaWebhook(
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function wrapHtmlEmail(title: string, bodyHtml: string): string {
   return `<!DOCTYPE html>
 <html lang="en-GB">
@@ -189,7 +231,7 @@ export async function dispatchQuoteNotifications(params: {
   projectNotes?: string | null;
   matchedInstallers: Array<{ installer: InstallerRecord; score: number }>;
 }): Promise<DispatchSummary> {
-  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const emailBinding = await resolveSendEmailBinding();
   const hasWebhook = Boolean(process.env.NOTIFICATION_WEBHOOK_URL?.trim());
 
   if (siteConfig.isDemoMode) {
@@ -216,10 +258,10 @@ export async function dispatchQuoteNotifications(params: {
 
   const tasks: Array<Promise<boolean>> = [];
 
-  if (hasResend) {
+  if (emailBinding) {
     // 1. Admin ops alert
     tasks.push(
-      sendViaResend({
+      sendViaCloudflareEmail(emailBinding, {
         to: getAdminNotificationEmail(),
         replyTo: params.email,
         subject: `[Quote ${params.referenceId}] ${params.postcode} — ${params.installationType}`,
@@ -252,7 +294,7 @@ export async function dispatchQuoteNotifications(params: {
 
     // 2. Customer receipt confirmation
     tasks.push(
-      sendViaResend({
+      sendViaCloudflareEmail(emailBinding, {
         to: params.email,
         replyTo: siteConfig.contactEmail,
         subject: `Your EV charger quote request (${params.referenceId})`,
@@ -283,7 +325,7 @@ export async function dispatchQuoteNotifications(params: {
     for (const { installer } of params.matchedInstallers) {
       if (!installer.isDemoRecord && installer.contact.emailDisplay) {
         tasks.push(
-          sendViaResend({
+          sendViaCloudflareEmail(emailBinding, {
             to: installer.contact.emailDisplay,
             replyTo: params.email,
             subject: `New EV charger installation lead (${params.postcode}) — ${params.referenceId}`,
@@ -345,7 +387,7 @@ export async function dispatchQuoteNotifications(params: {
     (r) => r.status === "fulfilled" && r.value === true
   );
   return {
-    channel: hasResend ? "resend" : "webhook",
+    channel: emailBinding ? "cloudflare-email" : "webhook",
     delivered,
   };
 }
@@ -363,7 +405,7 @@ export async function dispatchAdminAlert(params: {
     message: string;
   };
 }): Promise<DispatchSummary> {
-  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const emailBinding = await resolveSendEmailBinding();
   const hasWebhook = Boolean(process.env.NOTIFICATION_WEBHOOK_URL?.trim());
 
   if (siteConfig.isDemoMode) {
@@ -379,9 +421,9 @@ export async function dispatchAdminAlert(params: {
 
   const tasks: Array<Promise<boolean>> = [];
 
-  if (hasResend) {
+  if (emailBinding) {
     tasks.push(
-      sendViaResend({
+      sendViaCloudflareEmail(emailBinding, {
         to: getAdminNotificationEmail(),
         replyTo: params.replyTo,
         subject: params.subject,
@@ -403,7 +445,7 @@ export async function dispatchAdminAlert(params: {
     if (params.recipientConfirmation) {
       const rc = params.recipientConfirmation;
       tasks.push(
-        sendViaResend({
+        sendViaCloudflareEmail(emailBinding, {
           to: rc.to,
           replyTo: siteConfig.contactEmail,
           subject: rc.subject,
@@ -443,7 +485,7 @@ export async function dispatchAdminAlert(params: {
     (r) => r.status === "fulfilled" && r.value === true
   );
   return {
-    channel: hasResend ? "resend" : "webhook",
+    channel: emailBinding ? "cloudflare-email" : "webhook",
     delivered,
   };
 }

@@ -93,11 +93,12 @@ export default function PrivacyPage() {
             <p>
               We use trusted infrastructure providers to host the platform,
               prevent automated form abuse, and deliver transactional emails,
-              including Cloudflare (edge hosting, D1 database, and Turnstile
-              anti-bot protection) and Resend (transactional email delivery).
-              Public visitors are not tracked with third-party advertising or
-              cross-site analytics cookies; only strictly necessary security
-              session cookies are set for authorised site administrators.
+              including Cloudflare (edge hosting, D1 database, Turnstile
+              anti-bot protection, and Cloudflare Email Service for
+              transactional email delivery). Public visitors are not tracked
+              with third-party advertising or cross-site analytics cookies; only
+              strictly necessary security session cookies are set for authorised
+              site administrators.
             </p>
           </section>
 
