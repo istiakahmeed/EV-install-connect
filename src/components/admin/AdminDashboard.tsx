@@ -183,17 +183,60 @@ function TactileSwitch({
   );
 }
 
-async function runChunkedPost<T extends { ok?: boolean; error?: string; affected?: number; publishedCount?: number }>(
+interface BulkProgressState {
+  actionLabel: string;
+  processed: number;
+  total: number;
+  currentBatch: number;
+  totalBatches: number;
+  publishedCount: number;
+  phase: "running" | "syncing" | "cancelling";
+}
+
+async function runChunkedPost<
+  T extends {
+    ok?: boolean;
+    error?: string;
+    affected?: number;
+    publishedCount?: number;
+  },
+>(
   url: string,
   ids: string[],
   extraPayload: Record<string, unknown>,
-  chunkSize = 40
-): Promise<{ totalAffected: number; totalPublished: number }> {
+  options: {
+    chunkSize?: number;
+    onProgress?: (update: {
+      processed: number;
+      total: number;
+      currentBatch: number;
+      totalBatches: number;
+      publishedCount: number;
+    }) => void;
+    shouldCancel?: () => boolean;
+  } = {}
+): Promise<{
+  totalAffected: number;
+  totalPublished: number;
+  cancelled: boolean;
+}> {
+  const chunkSize = options.chunkSize ?? 40;
+  const total = ids.length;
+  const totalBatches = Math.max(1, Math.ceil(total / chunkSize));
   let totalAffected = 0;
   let totalPublished = 0;
+  let processed = 0;
+  let cancelled = false;
 
-  for (let i = 0; i < ids.length; i += chunkSize) {
+  for (let i = 0; i < total; i += chunkSize) {
+    if (options.shouldCancel?.()) {
+      cancelled = true;
+      break;
+    }
+
+    const currentBatch = Math.floor(i / chunkSize) + 1;
     const chunk = ids.slice(i, i + chunkSize);
+
     const res = await fetch(url, {
       method: "POST",
       credentials: "same-origin",
@@ -204,11 +247,21 @@ async function runChunkedPost<T extends { ok?: boolean; error?: string; affected
     if (!res.ok || !json.ok) {
       throw new Error(json.error || "Bulk action failed.");
     }
+
     totalAffected += json.affected ?? chunk.length;
     totalPublished += json.publishedCount ?? 0;
+    processed = Math.min(total, i + chunk.length);
+
+    options.onProgress?.({
+      processed,
+      total,
+      currentBatch,
+      totalBatches,
+      publishedCount: totalPublished,
+    });
   }
 
-  return { totalAffected, totalPublished };
+  return { totalAffected, totalPublished, cancelled };
 }
 
 export function AdminDashboard({
@@ -277,7 +330,9 @@ export function AdminDashboard({
   const [editingInstaller, setEditingInstaller] =
     React.useState<EditableInstallerData | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [bulkBusyLabel, setBulkBusyLabel] = React.useState<string | null>(null);
+  const [bulkProgress, setBulkProgress] =
+    React.useState<BulkProgressState | null>(null);
+  const cancelBulkRef = React.useRef(false);
   const [confirmDeleteScope, setConfirmDeleteScope] = React.useState<
     "registrations" | "installers" | "quotes" | null
   >(null);
@@ -601,43 +656,76 @@ export function AdminDashboard({
     action: "approve" | "reject" | "pending" | "delete"
   ) {
     const ids = [...selectedRegIds];
-    if (ids.length === 0) return;
+    if (ids.length === 0 || bulkProgress) return;
 
     if (action === "delete" && confirmDeleteScope !== "registrations") {
       setConfirmDeleteScope("registrations");
       return;
     }
 
+    const chunkSize = action === "approve" ? 20 : 40;
+    const totalBatches = Math.max(1, Math.ceil(ids.length / chunkSize));
+    const actionLabel =
+      action === "approve"
+        ? "Publishing contractors"
+        : action === "delete"
+          ? "Deleting registrations"
+          : action === "reject"
+            ? "Rejecting registrations"
+            : "Resetting to pending";
+
     setConfirmDeleteScope(null);
     setError(null);
-    setBulkBusyLabel(
-      action === "approve"
-        ? `Publishing ${ids.length} contractors...`
-        : action === "delete"
-          ? `Deleting ${ids.length} registrations...`
-          : `Updating ${ids.length} registrations...`
-    );
+    cancelBulkRef.current = false;
+    setBulkProgress({
+      actionLabel,
+      processed: 0,
+      total: ids.length,
+      currentBatch: 0,
+      totalBatches,
+      publishedCount: 0,
+      phase: "running",
+    });
 
     try {
-      const { totalAffected, totalPublished } = await runChunkedPost(
+      const { totalAffected, totalPublished, cancelled } = await runChunkedPost(
         "/api/admin/registrations/bulk",
         ids,
         { action },
-        action === "approve" ? 25 : 60
+        {
+          chunkSize,
+          shouldCancel: () => cancelBulkRef.current,
+          onProgress: (p) =>
+            setBulkProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    processed: p.processed,
+                    currentBatch: p.currentBatch,
+                    publishedCount: p.publishedCount,
+                  }
+                : null
+            ),
+        }
       );
+
+      setBulkProgress((prev) => (prev ? { ...prev, phase: "syncing" } : null));
       setSelectedRegIds(new Set());
-      setToast(
-        action === "approve"
-          ? `Approved ${totalAffected} registrations (${totalPublished} newly published live).`
-          : action === "delete"
-            ? `Deleted ${totalAffected} registrations.`
-            : `Updated ${totalAffected} registrations to ${action}.`
-      );
       await loadOverview();
+      setToast(
+        cancelled
+          ? `Stopped early — processed ${totalAffected.toLocaleString("en-GB")} of ${ids.length.toLocaleString("en-GB")} registrations.`
+          : action === "approve"
+            ? `Approved ${totalAffected.toLocaleString("en-GB")} registrations (${totalPublished.toLocaleString("en-GB")} published live).`
+            : action === "delete"
+              ? `Deleted ${totalAffected.toLocaleString("en-GB")} registrations.`
+              : `Updated ${totalAffected.toLocaleString("en-GB")} registrations to ${action}.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bulk operation failed.");
     } finally {
-      setBulkBusyLabel(null);
+      cancelBulkRef.current = false;
+      setBulkProgress(null);
     }
   }
 
@@ -652,35 +740,74 @@ export function AdminDashboard({
       | "delete"
   ) {
     const ids = [...selectedInstIds];
-    if (ids.length === 0) return;
+    if (ids.length === 0 || bulkProgress) return;
 
     if (action === "delete" && confirmDeleteScope !== "installers") {
       setConfirmDeleteScope("installers");
       return;
     }
 
+    const chunkSize = 35;
+    const totalBatches = Math.max(1, Math.ceil(ids.length / chunkSize));
+    const labelMap: Record<typeof action, string> = {
+      verify_scheme: "Verifying electrical schemes",
+      unverify_scheme: "Removing scheme verification",
+      confirm_contact: "Confirming contact details",
+      check_registration: "Marking company registration checked",
+      set_sponsored: "Enabling sponsored placement",
+      unset_sponsored: "Removing sponsored placement",
+      delete: "Deleting directory listings",
+    };
+
     setConfirmDeleteScope(null);
     setError(null);
-    setBulkBusyLabel(`Applying "${action.replace("_", " ")}" to ${ids.length}...`);
+    cancelBulkRef.current = false;
+    setBulkProgress({
+      actionLabel: labelMap[action],
+      processed: 0,
+      total: ids.length,
+      currentBatch: 0,
+      totalBatches,
+      publishedCount: 0,
+      phase: "running",
+    });
 
     try {
-      const { totalAffected } = await runChunkedPost(
+      const { totalAffected, cancelled } = await runChunkedPost(
         "/api/admin/installers/bulk",
         ids,
         { action },
-        50
+        {
+          chunkSize,
+          shouldCancel: () => cancelBulkRef.current,
+          onProgress: (p) =>
+            setBulkProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    processed: p.processed,
+                    currentBatch: p.currentBatch,
+                  }
+                : null
+            ),
+        }
       );
+
+      setBulkProgress((prev) => (prev ? { ...prev, phase: "syncing" } : null));
       setSelectedInstIds(new Set());
-      setToast(
-        action === "delete"
-          ? `Deleted ${totalAffected} directory listings.`
-          : `Updated ${totalAffected} directory listings.`
-      );
       await loadOverview();
+      setToast(
+        cancelled
+          ? `Stopped early — updated ${totalAffected.toLocaleString("en-GB")} of ${ids.length.toLocaleString("en-GB")} listings.`
+          : action === "delete"
+            ? `Deleted ${totalAffected.toLocaleString("en-GB")} directory listings.`
+            : `Updated ${totalAffected.toLocaleString("en-GB")} directory listings.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bulk operation failed.");
     } finally {
-      setBulkBusyLabel(null);
+      cancelBulkRef.current = false;
+      setBulkProgress(null);
     }
   }
 
@@ -688,35 +815,69 @@ export function AdminDashboard({
     payload: { action: "status"; status: string } | { action: "delete" }
   ) {
     const ids = [...selectedQuoteIds];
-    if (ids.length === 0) return;
+    if (ids.length === 0 || bulkProgress) return;
 
     if (payload.action === "delete" && confirmDeleteScope !== "quotes") {
       setConfirmDeleteScope("quotes");
       return;
     }
 
+    const chunkSize = 40;
+    const totalBatches = Math.max(1, Math.ceil(ids.length / chunkSize));
+    const actionLabel =
+      payload.action === "delete"
+        ? "Deleting quote enquiries"
+        : `Marking quotes as ${payload.status}`;
+
     setConfirmDeleteScope(null);
     setError(null);
-    setBulkBusyLabel(`Updating ${ids.length} quotes...`);
+    cancelBulkRef.current = false;
+    setBulkProgress({
+      actionLabel,
+      processed: 0,
+      total: ids.length,
+      currentBatch: 0,
+      totalBatches,
+      publishedCount: 0,
+      phase: "running",
+    });
 
     try {
-      const { totalAffected } = await runChunkedPost(
+      const { totalAffected, cancelled } = await runChunkedPost(
         "/api/admin/quotes/bulk",
         ids,
         payload,
-        50
+        {
+          chunkSize,
+          shouldCancel: () => cancelBulkRef.current,
+          onProgress: (p) =>
+            setBulkProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    processed: p.processed,
+                    currentBatch: p.currentBatch,
+                  }
+                : null
+            ),
+        }
       );
+
+      setBulkProgress((prev) => (prev ? { ...prev, phase: "syncing" } : null));
       setSelectedQuoteIds(new Set());
-      setToast(
-        payload.action === "delete"
-          ? `Deleted ${totalAffected} quote enquiries.`
-          : `Marked ${totalAffected} quotes as ${payload.status}.`
-      );
       await loadOverview();
+      setToast(
+        cancelled
+          ? `Stopped early — processed ${totalAffected.toLocaleString("en-GB")} of ${ids.length.toLocaleString("en-GB")} quotes.`
+          : payload.action === "delete"
+            ? `Deleted ${totalAffected.toLocaleString("en-GB")} quote enquiries.`
+            : `Marked ${totalAffected.toLocaleString("en-GB")} quotes as ${payload.status}.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Bulk operation failed.");
     } finally {
-      setBulkBusyLabel(null);
+      cancelBulkRef.current = false;
+      setBulkProgress(null);
     }
   }
 
@@ -1206,6 +1367,35 @@ export function AdminDashboard({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Command Bar */}
         <header className="sticky top-0 z-30 flex h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+          {/* Sleek Real-Time Top Progress Hairline for single actions, refresh, and bulk jobs */}
+          {loading || busyId || bulkProgress ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] overflow-hidden bg-mint/40"
+            >
+              {bulkProgress ? (
+                <div
+                  style={{
+                    width: `${
+                      bulkProgress.phase === "syncing"
+                        ? 100
+                        : Math.max(
+                            4,
+                            Math.round(
+                              (bulkProgress.processed /
+                                Math.max(bulkProgress.total, 1)) *
+                                100
+                            )
+                          )
+                    }%`,
+                  }}
+                  className="h-full bg-gradient-to-r from-teal to-aqua transition-all duration-300 ease-out"
+                />
+              ) : (
+                <div className="animate-progress-indeterminate h-full w-1/2 bg-gradient-to-r from-transparent via-teal to-aqua" />
+              )}
+            </div>
+          ) : null}
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -2482,207 +2672,272 @@ export function AdminDashboard({
         </div>
       </div>
 
+      {/* ==================== PROGRESSIVE BULK OPERATION STATUS CARD ==================== */}
+      {bulkProgress ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 z-50 w-[min(94vw,520px)] -translate-x-1/2 rounded-2xl border border-aqua/35 bg-obsidian p-4 text-white shadow-2xl"
+        >
+          {(() => {
+            const pct =
+              bulkProgress.phase === "syncing"
+                ? 100
+                : Math.round(
+                    (bulkProgress.processed / Math.max(bulkProgress.total, 1)) *
+                      100
+                  );
+            return (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-aqua" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
+                        {bulkProgress.phase === "syncing"
+                          ? "Syncing updated directory..."
+                          : bulkProgress.phase === "cancelling"
+                            ? "Stopping after current batch..."
+                            : bulkProgress.actionLabel}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-mint/80 tabular-nums">
+                        {bulkProgress.processed.toLocaleString("en-GB")} /{" "}
+                        {bulkProgress.total.toLocaleString("en-GB")} items
+                        {bulkProgress.totalBatches > 1
+                          ? ` · Batch ${Math.min(
+                              bulkProgress.currentBatch +
+                                (bulkProgress.phase === "running" &&
+                                bulkProgress.processed < bulkProgress.total
+                                  ? 1
+                                  : 0),
+                              bulkProgress.totalBatches
+                            )} of ${bulkProgress.totalBatches}`
+                          : ""}
+                        {bulkProgress.publishedCount > 0
+                          ? ` · +${bulkProgress.publishedCount.toLocaleString("en-GB")} live`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-md bg-aqua/15 px-2 py-0.5 font-mono text-xs font-bold text-aqua tabular-nums">
+                      {pct}%
+                    </span>
+                    {bulkProgress.phase === "running" &&
+                    bulkProgress.totalBatches > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cancelBulkRef.current = true;
+                          setBulkProgress((prev) =>
+                            prev ? { ...prev, phase: "cancelling" } : null
+                          );
+                        }}
+                        className="rounded-md border border-white/20 px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/10 cursor-pointer"
+                      >
+                        Stop
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Smooth Progress Track */}
+                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/12">
+                  <div
+                    style={{ width: `${Math.max(pct, 3)}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-teal via-aqua to-mint transition-all duration-300 ease-out"
+                  />
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      ) : null}
+
       {/* ==================== STICKY FLOATING BULK ACTION BARS ==================== */}
-      {section === "registrations" && selectedRegIds.size > 0 ? (
+      {!bulkProgress && section === "registrations" && selectedRegIds.size > 0 ? (
         <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
-            {selectedRegIds.size} selected
+            {selectedRegIds.size.toLocaleString("en-GB")} selected
           </span>
 
-          {bulkBusyLabel ? (
-            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => void handleBulkRegistrations("approve")}
-                className="inline-flex items-center gap-1.5 rounded-md bg-teal px-3 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Approve &amp; Publish
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkRegistrations("reject")}
-                className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                Reject
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkRegistrations("pending")}
-                className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Pending
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkRegistrations("delete")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
-                  confirmDeleteScope === "registrations"
-                    ? "bg-red-500 text-white"
-                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
-                )}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {confirmDeleteScope === "registrations"
-                  ? "Confirm Delete?"
-                  : "Delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedRegIds(new Set());
-                  setConfirmDeleteScope(null);
-                }}
-                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
-                aria-label="Clear selection"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleBulkRegistrations("approve")}
+            className="inline-flex items-center gap-1.5 rounded-md bg-teal px-3 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            Approve &amp; Publish
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkRegistrations("reject")}
+            className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            Reject
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkRegistrations("pending")}
+            className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Pending
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkRegistrations("delete")}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+              confirmDeleteScope === "registrations"
+                ? "bg-red-500 text-white"
+                : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+            )}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {confirmDeleteScope === "registrations"
+              ? "Confirm Delete?"
+              : "Delete"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedRegIds(new Set());
+              setConfirmDeleteScope(null);
+            }}
+            className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+            aria-label="Clear selection"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       ) : null}
 
-      {section === "verification" && selectedInstIds.size > 0 ? (
+      {!bulkProgress && section === "verification" && selectedInstIds.size > 0 ? (
         <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
-            {selectedInstIds.size} selected
+            {selectedInstIds.size.toLocaleString("en-GB")} selected
           </span>
 
-          {bulkBusyLabel ? (
-            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => void handleBulkInstallers("verify_scheme")}
-                className="inline-flex items-center gap-1 rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Verify Scheme
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkInstallers("confirm_contact")}
-                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                Confirm Contact
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkInstallers("check_registration")}
-                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                Check Reg
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkInstallers("set_sponsored")}
-                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-mint hover:bg-white/20 cursor-pointer"
-              >
-                Sponsor
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkInstallers("delete")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
-                  confirmDeleteScope === "installers"
-                    ? "bg-red-500 text-white"
-                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
-                )}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {confirmDeleteScope === "installers"
-                  ? "Confirm Delete?"
-                  : "Delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedInstIds(new Set());
-                  setConfirmDeleteScope(null);
-                }}
-                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
-                aria-label="Clear selection"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleBulkInstallers("verify_scheme")}
+            className="inline-flex items-center gap-1 rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Verify Scheme
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkInstallers("confirm_contact")}
+            className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            Confirm Contact
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkInstallers("check_registration")}
+            className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            Check Reg
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkInstallers("set_sponsored")}
+            className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-mint hover:bg-white/20 cursor-pointer"
+          >
+            Sponsor
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkInstallers("delete")}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+              confirmDeleteScope === "installers"
+                ? "bg-red-500 text-white"
+                : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+            )}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {confirmDeleteScope === "installers"
+              ? "Confirm Delete?"
+              : "Delete"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedInstIds(new Set());
+              setConfirmDeleteScope(null);
+            }}
+            className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+            aria-label="Clear selection"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       ) : null}
 
-      {section === "quotes" && selectedQuoteIds.size > 0 ? (
+      {!bulkProgress && section === "quotes" && selectedQuoteIds.size > 0 ? (
         <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
-            {selectedQuoteIds.size} quotes
+            {selectedQuoteIds.size.toLocaleString("en-GB")} quotes
           </span>
 
-          {bulkBusyLabel ? (
-            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleBulkQuotes({ action: "status", status: "matched" })
-                }
-                className="rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
-              >
-                Mark Matched
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleBulkQuotes({
-                    action: "status",
-                    status: "contacted",
-                  })
-                }
-                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                Contacted
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleBulkQuotes({ action: "status", status: "closed" })
-                }
-                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBulkQuotes({ action: "delete" })}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
-                  confirmDeleteScope === "quotes"
-                    ? "bg-red-500 text-white"
-                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
-                )}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {confirmDeleteScope === "quotes" ? "Confirm Delete?" : "Delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedQuoteIds(new Set());
-                  setConfirmDeleteScope(null);
-                }}
-                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
-                aria-label="Clear selection"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() =>
+              void handleBulkQuotes({ action: "status", status: "matched" })
+            }
+            className="rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+          >
+            Mark Matched
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void handleBulkQuotes({
+                action: "status",
+                status: "contacted",
+              })
+            }
+            className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            Contacted
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void handleBulkQuotes({ action: "status", status: "closed" })
+            }
+            className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBulkQuotes({ action: "delete" })}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+              confirmDeleteScope === "quotes"
+                ? "bg-red-500 text-white"
+                : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+            )}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {confirmDeleteScope === "quotes" ? "Confirm Delete?" : "Delete"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedQuoteIds(new Set());
+              setConfirmDeleteScope(null);
+            }}
+            className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+            aria-label="Clear selection"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       ) : null}
 
