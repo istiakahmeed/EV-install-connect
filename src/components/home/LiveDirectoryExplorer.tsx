@@ -3,7 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, ShieldCheck, Zap } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
 import type { InstallerRecord } from "@/types/installer";
 import { getBrandBySlug } from "@/lib/data/catalog";
 import { CompareToggleButton } from "@/components/directory/CompareToggleButton";
@@ -31,6 +38,48 @@ export function LiveDirectoryExplorer({
   const [activeSlug, setActiveSlug] = React.useState<string>(
     cities[0]?.slug ?? "london"
   );
+  const [showAllCities, setShowAllCities] = React.useState(false);
+  const [canScrollLeft, setCanScrollLeft] = React.useState(false);
+  const [canScrollRight, setCanScrollRight] = React.useState(false);
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  React.useEffect(() => {
+    if (showAllCities) return;
+    updateScrollState();
+    const el = scrollerRef.current;
+    if (!el) return;
+    const onResize = () => updateScrollState();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [showAllCities, cities.length, updateScrollState]);
+
+  function scrollRail(direction: "left" | "right") {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const amount = Math.max(260, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({
+      left: direction === "left" ? -amount : amount,
+      behavior: "smooth",
+    });
+  }
+
+  function handleSelectCity(slug: string, buttonEl?: HTMLButtonElement | null) {
+    setActiveSlug(slug);
+    if (!showAllCities && buttonEl) {
+      buttonEl.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }
 
   const activeCity =
     cities.find((c) => c.slug === activeSlug) ?? cities[0] ?? null;
@@ -79,51 +128,124 @@ export function LiveDirectoryExplorer({
           </Link>
         </div>
 
-        {/* 7 UK City Hub Pills */}
+        {/* Clean Scrollbar-Free UK City Hub Switcher with Arrow Controls + Expand Toggle */}
         <div
-          className="mt-8 flex items-center gap-2 overflow-x-auto pb-2"
-          role="tablist"
-          aria-label="Select a UK city hub"
+          className={cn(
+            "mt-8 flex gap-2.5",
+            showAllCities ? "items-start" : "items-center"
+          )}
         >
-          {cities.map((c) => {
-            const isActive = c.slug === activeCity.slug;
-            return (
-              <button
-                key={c.slug}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveSlug(c.slug)}
-                className={cn(
-                  "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition-colors cursor-pointer",
-                  isActive
-                    ? "text-aqua"
-                    : "bg-canvas text-obsidian ring-1 ring-border hover:bg-mint/45"
-                )}
-              >
-                {isActive ? (
-                  <motion.span
-                    layoutId="city-spotlight-pill"
-                    transition={{
-                      type: "spring",
-                      stiffness: 440,
-                      damping: 34,
-                    }}
-                    className="absolute inset-0 rounded-full bg-obsidian"
-                  />
-                ) : null}
-                <span className="relative z-10">{c.name}</span>
-                <span
-                  className={cn(
-                    "relative z-10 text-[11px] tabular-nums",
-                    isActive ? "text-white/70" : "text-muted"
-                  )}
+          <div className="relative min-w-0 flex-1">
+            {!showAllCities && canScrollLeft ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white via-white/90 to-transparent"
+              />
+            ) : null}
+
+            {!showAllCities && canScrollRight ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white via-white/90 to-transparent"
+              />
+            ) : null}
+
+            <div
+              ref={scrollerRef}
+              onScroll={updateScrollState}
+              className={cn(
+                "flex items-center gap-2 py-1.5 px-0.5",
+                showAllCities
+                  ? "flex-wrap"
+                  : "no-scrollbar overflow-x-auto scroll-smooth"
+              )}
+              role="tablist"
+              aria-label="Select a UK city hub"
+            >
+              {cities.map((c) => {
+                const isActive = c.slug === activeCity.slug;
+                return (
+                  <button
+                    key={c.slug}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={(e) => handleSelectCity(c.slug, e.currentTarget)}
+                    className={cn(
+                      "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
+                      isActive
+                        ? "border border-obsidian text-aqua"
+                        : "border border-border bg-canvas text-obsidian hover:border-obsidian/30 hover:bg-mint/45"
+                    )}
+                  >
+                    {isActive ? (
+                      <motion.span
+                        layoutId="city-spotlight-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 440,
+                          damping: 34,
+                        }}
+                        className="absolute inset-0 rounded-full bg-obsidian"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{c.name}</span>
+                    <span
+                      className={cn(
+                        "relative z-10 text-[11px] tabular-nums",
+                        isActive ? "text-white/70" : "text-muted"
+                      )}
+                    >
+                      {c.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Crisp Navigation Arrows + Show All Toggle */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!showAllCities ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => scrollRail("left")}
+                  disabled={!canScrollLeft}
+                  aria-label="Scroll UK cities left"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                 >
-                  {c.count}
-                </span>
-              </button>
-            );
-          })}
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollRail("right")}
+                  disabled={!canScrollRight}
+                  aria-label="Scroll UK cities right"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setShowAllCities((prev) => !prev)}
+              aria-expanded={showAllCities}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer",
+                showAllCities
+                  ? "border-obsidian bg-obsidian text-aqua"
+                  : "border-border bg-canvas text-obsidian hover:border-obsidian hover:bg-white"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {showAllCities ? "Compact rail" : `All ${cities.length}`}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Swiss-Poster Split: Left #051919 Obsidian City DNO Poster (5 cols) + Right Magazine Contractor Roster (7 cols) */}
