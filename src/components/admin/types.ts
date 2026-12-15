@@ -143,6 +143,7 @@ export interface OverviewPayload {
 
 export type AdminSection =
   | "overview"
+  | "analytics"
   | "registrations"
   | "verification"
   | "quotes"

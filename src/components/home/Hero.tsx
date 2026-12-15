@@ -95,23 +95,13 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Top Editorial Typographic Stage */}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: "easeOut" }}
-            className="lg:col-span-8"
-          >
+          <div className="lg:col-span-8">
             <h1 className="text-[2.6rem] font-bold leading-[1.01] tracking-[-0.04em] text-obsidian sm:text-[3.75rem] lg:text-[4.35rem]">
               Find Trusted EV Charger Installers Near You
             </h1>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.34, delay: 0.05, ease: "easeOut" }}
-            className="lg:col-span-4 lg:pb-1"
-          >
+          <div className="lg:col-span-4 lg:pb-1">
             <p className="text-base leading-relaxed text-ink/75">
               Compare local UK electrical contractors by postcode coverage,
               charger brand expertise, and independently checked qualifications.
@@ -131,16 +121,11 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
                 List your business
               </Link>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Sculpted Capsule Search Console */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.36, delay: 0.08, ease: "easeOut" }}
-          className="relative z-30 mt-8 lg:mt-10"
-        >
+        <div className="relative z-30 mt-8 lg:mt-10">
           <InstallerSearch
             cities={cities}
             services={services}
@@ -177,15 +162,10 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
               </Link>
             ) : null}
           </div>
-        </motion.div>
+        </div>
 
         {/* Gallery-Grade 3-Piece Asymmetric Palette Collage */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, delay: 0.12, ease: "easeOut" }}
-          className="relative z-10 mt-10 grid gap-4 lg:grid-cols-12 lg:items-stretch"
-        >
+        <div className="relative z-10 mt-10 grid gap-4 lg:grid-cols-12 lg:items-stretch">
           {/* Piece 1 (6 cols): Interactive Home ↔ Workplace UK Photography Switcher */}
           <div className="relative min-h-[290px] overflow-hidden rounded-[22px] border border-border bg-tint sm:min-h-[360px] lg:col-span-6">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -414,7 +394,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
               </div>
             </Link>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

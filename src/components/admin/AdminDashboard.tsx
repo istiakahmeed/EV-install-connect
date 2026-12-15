@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowUpRight,
   BarChart3,
   Building2,
@@ -38,6 +39,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { BrandWordmark } from "@/components/ui/BrandLogo";
 import { AdminAnalyticsOverview } from "@/components/admin/AdminCharts";
+import { WebAnalyticsDashboard } from "@/components/admin/WebAnalyticsDashboard";
 import {
   InstallerEditorModal,
   type EditableInstallerData,
@@ -91,6 +93,11 @@ const SECTION_META: Record<
     group: "ANALYTICS",
     label: "Insights & Funnel",
     breadcrumb: "Insights",
+  },
+  analytics: {
+    group: "ANALYTICS",
+    label: "Web Analytics",
+    breadcrumb: "Web Analytics",
   },
   registrations: {
     group: "DATA & QUEUES",
@@ -1186,6 +1193,7 @@ export function AdminDashboard({
     badgeTone?: "blush" | "mint" | "neutral";
   }> = [
     { id: "overview", icon: BarChart3 },
+    { id: "analytics", icon: Activity },
     {
       id: "registrations",
       icon: FileCheck2,
@@ -1588,6 +1596,9 @@ export function AdminDashboard({
               }}
             />
           ) : null}
+
+          {/* ==================== 1B. VERCEL-STYLE GA4 WEB ANALYTICS ==================== */}
+          {section === "analytics" ? <WebAnalyticsDashboard /> : null}
 
           {/* ==================== 2. REGISTRATIONS QUEUE (WITH BULK OPS) ==================== */}
           {data && section === "registrations" ? (

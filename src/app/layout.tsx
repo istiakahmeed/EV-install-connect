@@ -5,6 +5,7 @@ import { siteConfig } from "@/config/site";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { MotionProvider } from "@/components/ui/MotionProvider";
 import { CompareProvider } from "@/components/directory/CompareProvider";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -113,6 +114,7 @@ export default function RootLayout({
         <MotionProvider>
           <CompareProvider>
             <SiteChrome>{children}</SiteChrome>
+            <GoogleAnalytics />
           </CompareProvider>
         </MotionProvider>
       </body>
