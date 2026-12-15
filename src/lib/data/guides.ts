@@ -1,6 +1,7 @@
 import type { GuideArticle } from "@/types/guide";
+import { EXTRA_EDITORIAL_GUIDES } from "@/lib/data/guides-extra";
 
-export const EDITORIAL_GUIDES: GuideArticle[] = [
+const CORE_EDITORIAL_GUIDES: GuideArticle[] = [
   {
     slug: "ev-charger-installation-cost-uk",
     title: "How Much Does EV Charger Installation Cost in the UK?",
@@ -14,6 +15,16 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
     authorRole: "UK EV Charging Guidance",
     directAnswer:
       "A standard 7kW smart home EV charger installation in the UK typically costs between £800 and £1,250 supplied and fitted, depending on the charger model, cable run length, and whether additional electrical or earthing upgrades are required.",
+    keyTakeaways: [
+      "Standard 7kW smart charger hardware costs £500–£850; qualified installation adds £300–£500.",
+      "Standard UK quotes usually cover up to 10–15m of surface-clipped cable, RCBO protection, EIC certification, Part P, and DNO notification.",
+      "Long cable runs, driveway trenching, freestanding posts, or consumer unit upgrades typically add £150–£600+.",
+    ],
+    keywords: [
+      "EV charger installation cost UK",
+      "home EV charger price fitted UK",
+      "7kW charger installation cost",
+    ],
     sections: [
       {
         id: "typical-uk-cost-breakdown",
@@ -57,6 +68,18 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
         ["OZEV grant reduction (eligible renters/flats)", "Up to £350 off", "Subject to current GOV.UK eligibility criteria"],
       ],
     },
+    faqs: [
+      {
+        question: "How long does a home EV charger installation take in the UK?",
+        answer:
+          "A standard UK residential installation takes roughly 2 to 4 hours, including mounting the unit, wiring the dedicated circuit, testing under BS 7671, and pairing the smart app.",
+      },
+      {
+        question: "Are there still UK government grants for home EV chargers?",
+        answer:
+          "Yes, for eligible groups: renters, flat owners with off-street parking, households with council-approved on-street cross-pavement channels, and residential landlords can still claim up to £350 via OZEV.",
+      },
+    ],
     sources: [
       {
         title: "Electric Vehicles (Smart Charge Points) Regulations 2021 guidance",
@@ -88,6 +111,23 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
     authorRole: "UK EV Charging Guidance",
     directAnswer:
       "Choose a UK-compliant 7kW smart charger based on four practical criteria: whether you prefer a tethered or untethered cable, compatibility with your electricity supplier's EV tariff, solar PV diversion if you have panels, and built-in open-PEN fault protection.",
+    keyTakeaways: [
+      "Tethered chargers are faster to plug in daily; untethered sockets look tidier on street-facing walls.",
+      "Verify direct charger integration with dynamic UK tariffs like Octopus Intelligent Go or OVO Charge Anytime.",
+      "Choose a unit with built-in open-PEN protection to avoid installing an external earth rod.",
+    ],
+    faqs: [
+      {
+        question: "Should I buy a tethered or untethered EV charger?",
+        answer:
+          "Choose tethered (attached 5m–8m Type 2 cable) for everyday convenience in wet UK weather, or untethered (universal socket) if you want a sleeker wall appearance or own vehicles with different cable needs.",
+      },
+      {
+        question: "Are all new UK home EV chargers required to be smart?",
+        answer:
+          "Yes. Under the Electric Vehicles (Smart Charge Points) Regulations 2021, all private home and workplace charge points sold in Great Britain must include smart scheduling, security, and off-peak defaults.",
+      },
+    ],
     sections: [
       {
         id: "tethered-vs-untethered",
@@ -138,6 +178,18 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
     authorRole: "UK EV Charging Guidance",
     directAnswer:
       "A qualified UK EV charger installer should be a registered electrician under a recognised competent person scheme (such as NICEIC, NAPIT, ECA, or SELECT in Scotland), qualified to BS 7671 (18th Edition), hold an EV installation qualification (such as City & Guilds 2921), and carry OZEV authorisation if you are claiming a government grant.",
+    keyTakeaways: [
+      "Confirm active membership on NICEIC, NAPIT, ECA, or SELECT (Scotland) public registers.",
+      "Ask for BS 7671 (18th Edition) + City & Guilds 2921 (or 2919) EV qualifications.",
+      "Ensure the installer provides an Electrical Installation Certificate (EIC) and Part P notification.",
+    ],
+    faqs: [
+      {
+        question: "Can any electrician install an EV charger in the UK?",
+        answer:
+          "Only a qualified electrician able to comply with BS 7671 Section 722, notify Building Regulations (Part P in England and Wales via a competent person scheme like NICEIC or NAPIT), and submit the ENA DNO notification should install an EV charger.",
+      },
+    ],
     sections: [
       {
         id: "competent-person-schemes",
@@ -199,6 +251,18 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
     authorRole: "UK EV Charging Guidance",
     directAnswer:
       "Most UK homeowners with private off-street parking do not need planning permission because wall-mounted EV chargers usually fall under Permitted Development rights. However, permission is generally required for listed buildings, certain conservation areas, leasehold properties, rented homes, or cables crossing public pavements.",
+    keyTakeaways: [
+      "Freehold houses with private driveways usually qualify under UK Permitted Development rights.",
+      "Listed buildings, Article 4 conservation areas, and cables crossing public pavements require local authority consent.",
+      "Renters and leaseholders always need written landlord or freeholder permission.",
+    ],
+    faqs: [
+      {
+        question: "Do I need planning permission to fit an EV charger on my house wall?",
+        answer:
+          "Usually no—wall-mounted home EV chargers on private off-street driveways are normally covered by Permitted Development rights, unless your property is listed or restricted by local conservation rules.",
+      },
+    ],
     sections: [
       {
         id: "permitted-development-uk",
@@ -249,6 +313,18 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
     authorRole: "UK EV Charging Guidance",
     directAnswer:
       "OZEV authorisation means an EV charger installer has been approved by the UK Government's Office for Zero Emission Vehicles to claim official EV charging grants—such as the EV chargepoint grant for renters and flat owners, landlord grants, or the Workplace Charging Scheme—on behalf of eligible customers.",
+    keyTakeaways: [
+      "Mandatory only if claiming an official UK Government OZEV grant (renters/flats, on-street, landlords, or Workplace Charging Scheme).",
+      "OZEV-authorised installers submit the claim and deduct the grant directly from your invoice.",
+      "Freehold homeowners paying privately still benefit from checking NICEIC, NAPIT, ECA, or SELECT registration.",
+    ],
+    faqs: [
+      {
+        question: "How do I check if an EV installer is OZEV authorised?",
+        answer:
+          "You can look up OZEV-authorised installers on GOV.UK's official finder or filter for OZEV-registered contractors across 25 UK cities on EVInstallConnect.",
+      },
+    ],
     sections: [
       {
         id: "who-is-ozev",
@@ -291,4 +367,9 @@ export const EDITORIAL_GUIDES: GuideArticle[] = [
       },
     ],
   },
+];
+
+export const EDITORIAL_GUIDES: GuideArticle[] = [
+  ...EXTRA_EDITORIAL_GUIDES,
+  ...CORE_EDITORIAL_GUIDES,
 ];

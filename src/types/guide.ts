@@ -25,6 +25,16 @@ export interface GuideComparisonTable {
   rows: string[][];
 }
 
+export interface GuideFaq {
+  question: string;
+  answer: string;
+}
+
+export interface GuideHowToStep {
+  name: string;
+  text: string;
+}
+
 export interface GuideArticle {
   slug: string;
   title: string;
@@ -36,7 +46,11 @@ export interface GuideArticle {
   authorName: string;
   authorRole: string;
   directAnswer: string;
+  keyTakeaways?: string[];
+  keywords?: string[];
   sections: GuideSection[];
   comparisonTable?: GuideComparisonTable;
+  faqs?: GuideFaq[];
+  howToSteps?: GuideHowToStep[];
   sources: GuideSource[];
 }

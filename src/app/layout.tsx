@@ -54,6 +54,13 @@ export const metadata: Metadata = {
     languages: {
       "en-GB": "/",
     },
+    types: {
+      "application/rss+xml": `${siteConfig.domain}/feed.xml`,
+    },
+  },
+  other: {
+    "ai-content-index": `${siteConfig.domain}/llms.txt`,
+    "llms-txt": `${siteConfig.domain}/llms.txt`,
   },
   openGraph: {
     type: "website",

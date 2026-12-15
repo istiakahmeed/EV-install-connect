@@ -11,6 +11,7 @@ export function buildOrganizationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${siteConfig.domain}/#organization`,
     name: siteConfig.name,
     url: siteConfig.domain,
     logo: {
@@ -23,6 +24,15 @@ export function buildOrganizationJsonLd() {
       "@type": "Country",
       name: "United Kingdom",
     },
+    knowsAbout: [
+      "UK EV charger installation",
+      "OZEV authorised installers",
+      "BS 7671 18th Edition Section 722",
+      "NICEIC, NAPIT, ECA, and SELECT electrical schemes",
+      "UK Distribution Network Operators (DNO)",
+      "Smart EV home charging and solar diversion",
+      "Workplace Charging Scheme (WCS)",
+    ],
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",
@@ -58,8 +68,13 @@ export function buildWebSiteJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": `${siteConfig.domain}/#website`,
     name: siteConfig.name,
     url: siteConfig.domain,
+    inLanguage: "en-GB",
+    publisher: {
+      "@id": `${siteConfig.domain}/#organization`,
+    },
     potentialAction: {
       "@type": "SearchAction",
       target: {
@@ -104,13 +119,35 @@ export function buildFaqJsonLd(
 }
 
 export function buildArticleJsonLd(guide: GuideArticle) {
+  const bodyWords = [
+    guide.directAnswer,
+    ...guide.sections.flatMap((s) => [
+      s.heading,
+      ...s.paragraphs,
+      ...(s.bullets ?? []),
+    ]),
+  ]
+    .join(" ")
+    .trim()
+    .split(/\s+/).length;
+
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: guide.title,
     description: guide.excerpt,
+    articleSection: guide.category,
+    inLanguage: "en-GB",
+    wordCount: bodyWords,
     datePublished: guide.publishedAt,
     dateModified: guide.updatedAt,
+    image: `${siteConfig.domain}/opengraph-image`,
+    ...(guide.keywords?.length ? { keywords: guide.keywords.join(", ") } : {}),
+    citation: guide.sources.map((s) => s.url),
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["#article-headline", "#quick-answer"],
+    },
     author: {
       "@type": "Organization",
       name: guide.authorName,
@@ -120,11 +157,35 @@ export function buildArticleJsonLd(guide: GuideArticle) {
       "@type": "Organization",
       name: siteConfig.name,
       url: siteConfig.domain,
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteConfig.domain}/icon.svg`,
+      },
     },
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": `${siteConfig.domain}/guides/${guide.slug}`,
     },
+  };
+}
+
+export function buildHowToJsonLd(guide: GuideArticle) {
+  if (!guide.howToSteps || guide.howToSteps.length === 0) {
+    return null;
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: guide.title,
+    description: guide.directAnswer,
+    inLanguage: "en-GB",
+    step: guide.howToSteps.map((step, idx) => ({
+      "@type": "HowToStep",
+      position: idx + 1,
+      name: step.name,
+      text: step.text,
+    })),
   };
 }
 
@@ -143,6 +204,12 @@ export function buildLocalBusinessJsonLd(installer: InstallerRecord) {
     name: installer.name,
     description: installer.shortDescription,
     url: `${siteConfig.domain}/installers/${installer.slug}`,
+    ...(installer.contact.phoneDisplay
+      ? { telephone: installer.contact.phoneDisplay }
+      : {}),
+    ...(installer.contact.websiteUrl
+      ? { sameAs: [installer.contact.websiteUrl] }
+      : {}),
     areaServed: installer.serviceAreas,
     address: {
       "@type": "PostalAddress",
