@@ -53,7 +53,7 @@ export async function GET(request: Request) {
       }),
       prisma.businessRegistration.findMany({
         orderBy: { createdAt: "desc" },
-        take: 1000,
+        take: 5000,
       }),
       prisma.businessClaim.findMany({
         include: {
