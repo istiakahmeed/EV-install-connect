@@ -28,11 +28,13 @@ export interface ExplorerCityOption {
 
 interface LiveDirectoryExplorerProps {
   installers: InstallerRecord[];
+  totalInstallersCount?: number;
   cities: ExplorerCityOption[];
 }
 
 export function LiveDirectoryExplorer({
   installers,
+  totalInstallersCount,
   cities,
 }: LiveDirectoryExplorerProps) {
   const [activeSlug, setActiveSlug] = React.useState<string>(
@@ -86,8 +88,12 @@ export function LiveDirectoryExplorer({
 
   const cityInstallers = React.useMemo(() => {
     if (!activeCity) return installers.slice(0, 4);
-    return installers.filter((i) => i.citySlug === activeCity.slug);
+    return installers
+      .filter((i) => i.citySlug === activeCity.slug)
+      .slice(0, 4);
   }, [installers, activeCity]);
+
+  const grandTotal = totalInstallersCount ?? installers.length;
 
   if (!activeCity) return null;
 
@@ -120,8 +126,8 @@ export function LiveDirectoryExplorer({
             className="inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 transition-colors hover:text-brand"
           >
             <span>
-              {installers.length > 0
-                ? `Open full ${installers.length}-installer directory`
+              {grandTotal > 0
+                ? `Open full ${grandTotal.toLocaleString("en-GB")}-installer directory`
                 : "Open UK installer directory"}
             </span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -325,7 +331,9 @@ export function LiveDirectoryExplorer({
                     Local contractors covering {activeCity.name}
                   </span>
                   <span className="font-medium text-muted tabular-nums">
-                    {cityInstallers.length} listed
+                    {activeCity.count > cityInstallers.length
+                      ? `Top ${cityInstallers.length} of ${activeCity.count.toLocaleString("en-GB")} listed`
+                      : `${activeCity.count.toLocaleString("en-GB")} listed`}
                   </span>
                 </div>
 
@@ -451,7 +459,11 @@ export function LiveDirectoryExplorer({
                   href={`/installers?city=${activeCity.slug}`}
                   className="inline-flex items-center gap-1 font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand"
                 >
-                  <span>Filter {activeCity.name} directory</span>
+                  <span>
+                    {activeCity.count > cityInstallers.length
+                      ? `View all ${activeCity.count.toLocaleString("en-GB")} ${activeCity.name} installers`
+                      : `Filter ${activeCity.name} directory`}
+                  </span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

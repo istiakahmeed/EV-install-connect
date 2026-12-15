@@ -84,11 +84,25 @@ export default async function HomePage() {
   }));
 
   const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
+  const cityCounts = new Map<string, number>();
+  const previewByCity = new Map<string, typeof allInstallers>();
+
   for (const installer of allInstallers) {
     for (const brand of installer.chargerBrands) {
       brandCounts[brand] = (brandCounts[brand] ?? 0) + 1;
     }
+    cityCounts.set(
+      installer.citySlug,
+      (cityCounts.get(installer.citySlug) ?? 0) + 1
+    );
+    const list = previewByCity.get(installer.citySlug) ?? [];
+    if (list.length < 4) {
+      list.push(installer);
+      previewByCity.set(installer.citySlug, list);
+    }
   }
+
+  const previewInstallers = [...previewByCity.values()].flat();
 
   return (
     <>
@@ -105,7 +119,8 @@ export default async function HomePage() {
       <WhyWeBuiltThis />
 
       <LiveDirectoryExplorer
-        installers={allInstallers}
+        installers={previewInstallers}
+        totalInstallersCount={allInstallers.length}
         cities={allCities.map((c) => ({
           slug: c.slug,
           name: c.name,
@@ -113,7 +128,7 @@ export default async function HomePage() {
           dnoName: c.dnoName,
           dnoNote: c.dnoNote,
           postcodeAreas: c.postcodeAreas,
-          count: allInstallers.filter((i) => i.citySlug === c.slug).length,
+          count: cityCounts.get(c.slug) ?? 0,
         }))}
       />
 
