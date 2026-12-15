@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, Zap } from "lucide-react";
 import { getCitiesWithInstallerCounts } from "@/lib/data/repository";
+import { buildItemListJsonLd } from "@/lib/seo/jsonld";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 
@@ -10,9 +12,15 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "EV Charger Installers by UK City",
   description:
-    "Explore UK city guides and local EV charger installation directories with regional DNO details, installation considerations, and qualified local installers.",
+    "Explore UK city guides and local EV charger installation directories across 25 regional hubs with local DNO details, installation considerations, and qualified local installers.",
   alternates: {
     canonical: "/ev-charger-installers",
+  },
+  openGraph: {
+    title: "EV Charger Installers by UK City | EVInstallConnect",
+    description:
+      "Explore 25 UK regional EV charger installer hubs across England, Scotland, Wales, and Northern Ireland.",
+    url: "/ev-charger-installers",
   },
 };
 
@@ -21,6 +29,16 @@ export default async function LocationsIndexPage() {
 
   return (
     <div className="bg-canvas pb-20">
+      <JsonLd
+        data={buildItemListJsonLd(
+          "UK EV Charger Installer City Hubs",
+          locations.map(({ city }) => ({
+            name: `${city.name} EV Charger Installers`,
+            href: `/ev-charger-installers/${city.slug}`,
+            description: `${city.region} (${city.dnoName})`,
+          }))
+        )}
+      />
       <div className="border-b border-border bg-white pb-12 pt-8 sm:pb-14 sm:pt-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Breadcrumbs

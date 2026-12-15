@@ -4,185 +4,50 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BarChart3,
   Building2,
   Check,
+  CheckCheck,
+  CheckSquare,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Database,
   Download,
+  ExternalLink,
   FileCheck2,
+  Globe,
   Inbox,
   KeyRound,
-  LayoutGrid,
   LogOut,
   Mail,
   Menu,
   Pencil,
+  Phone,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
+  Square,
   Trash2,
   X,
-  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { BrandWordmark } from "@/components/ui/BrandLogo";
+import { AdminAnalyticsOverview } from "@/components/admin/AdminCharts";
 import {
   InstallerEditorModal,
   type EditableInstallerData,
 } from "@/components/admin/InstallerEditorModal";
-
-interface AdminQuoteMatch {
-  id: string;
-  matchScore: number;
-  installer: {
-    id: string;
-    slug: string;
-    name: string;
-    cityName: string;
-  };
-}
-
-interface AdminQuote {
-  id: string;
-  referenceId: string;
-  postcode: string;
-  propertyType: string;
-  installationType: string;
-  preferredBrand: string;
-  parkingSituation: string;
-  timeframe: string;
-  projectNotes: string | null;
-  fullName: string;
-  email: string;
-  phone: string;
-  status: string;
-  createdAt: string;
-  matches: AdminQuoteMatch[];
-}
-
-interface AdminRegistration {
-  id: string;
-  referenceId: string;
-  companyName: string;
-  contactName: string;
-  email: string;
-  phone: string;
-  city: string;
-  postcodeAreas: string;
-  schemeMembership: string;
-  schemeRegistrationNumber: string | null;
-  ozevAuthorised: string;
-  segments: string;
-  websiteUrl: string | null;
-  status: string;
-  reviewNotes: string | null;
-  approvedInstallerSlug: string | null;
-  createdAt: string;
-}
-
-interface AdminClaim {
-  id: string;
-  referenceId: string;
-  installerSlug: string;
-  claimantName: string;
-  roleInCompany: string;
-  businessEmail: string;
-  verificationNote: string;
-  status: string;
-  reviewNotes: string | null;
-  createdAt: string;
-  installer: {
-    id: string;
-    slug: string;
-    name: string;
-    cityName: string;
-    companyClaimed: boolean;
-  } | null;
-}
-
-interface AdminContactMessage {
-  id: string;
-  referenceId: string;
-  name: string;
-  email: string;
-  topic: string;
-  message: string;
-  status: string;
-  createdAt: string;
-}
-
-interface AdminInstaller {
-  id: string;
-  slug: string;
-  name: string;
-  citySlug: string;
-  cityName: string;
-  region: string;
-  shortDescription: string;
-  description: string;
-  postcodeAreasJson: string;
-  serviceAreasJson: string;
-  segmentsJson: string;
-  servicesJson: string;
-  chargerBrandsJson: string;
-  websiteUrl: string | null;
-  phoneDisplay: string | null;
-  emailDisplay: string | null;
-  openingHoursSummary: string | null;
-  registrationNote: string;
-  isDemoRecord: boolean;
-  companyClaimed: boolean;
-  companyRegistrationChecked: boolean;
-  certificationIndependentlyVerified: boolean;
-  contactDetailsConfirmed: boolean;
-  isSponsored: boolean;
-  lastVerifiedAt: string | null;
-  lastUpdatedAt: string;
-  certifications: Array<{
-    id: string;
-    code: string;
-    verificationState: string;
-  }>;
-  _count: {
-    quoteMatches: number;
-    claims: number;
-  };
-}
-
-interface OverviewPayload {
-  ok: boolean;
-  databaseMode:
-    | "local-sqlite"
-    | "cloudflare-d1-http"
-    | "cloudflare-d1-binding";
-  counts: {
-    installers: number;
-    liveInstallers: number;
-    demoInstallers: number;
-    verifiedInstallers: number;
-    cities: number;
-    quotes: number;
-    pendingRegistrations: number;
-    pendingClaims: number;
-    newContactMessages: number;
-  };
-  cities: Array<{ slug: string; name: string; region: string }>;
-  quotes: AdminQuote[];
-  registrations: AdminRegistration[];
-  claims: AdminClaim[];
-  contactMessages: AdminContactMessage[];
-  installers: AdminInstaller[];
-}
-
-type AdminSection =
-  | "overview"
-  | "quotes"
-  | "registrations"
-  | "claims"
-  | "contacts"
-  | "verification";
+import type {
+  AdminInstaller,
+  AdminRegistration,
+  AdminSection,
+  OverviewPayload,
+} from "@/components/admin/types";
 
 function safeParseArray(raw: string): string[] {
   try {
@@ -192,42 +57,6 @@ function safeParseArray(raw: string): string[] {
     return [];
   }
 }
-
-const SECTION_META: Record<
-  AdminSection,
-  { label: string; subtitle: string }
-> = {
-  overview: {
-    label: "Operations overview",
-    subtitle:
-      "Live directory audit health, postcode-matched quote enquiries, and contractor review queues.",
-  },
-  quotes: {
-    label: "Quote enquiries",
-    subtitle:
-      "Inspect postcode-matched homeowner & workplace enquiries (capped at max 3 local pros).",
-  },
-  registrations: {
-    label: "Contractor registrations",
-    subtitle:
-      "Review UK electrical business applications and publish verified listings to the live directory.",
-  },
-  claims: {
-    label: "Profile ownership claims",
-    subtitle:
-      "Verify domain email and company records before granting contractor listing ownership.",
-  },
-  contacts: {
-    label: "Contact enquiries",
-    subtitle:
-      "Review general directory messages, editorial updates, and UK GDPR data requests.",
-  },
-  verification: {
-    label: "Directory & verification matrix",
-    subtitle:
-      "Create or edit UK installers and manage independent 4-part audit checks separately from sponsored placements.",
-  },
-};
 
 function formatShortDate(iso: string): string {
   const date = new Date(iso);
@@ -249,25 +78,63 @@ function countAuditScore(installer: AdminInstaller): number {
   ].filter(Boolean).length;
 }
 
+const SECTION_META: Record<
+  AdminSection,
+  { group: "ANALYTICS" | "DATA & QUEUES"; label: string; breadcrumb: string }
+> = {
+  overview: {
+    group: "ANALYTICS",
+    label: "Insights & Funnel",
+    breadcrumb: "Insights",
+  },
+  registrations: {
+    group: "DATA & QUEUES",
+    label: "Registrations Queue",
+    breadcrumb: "Registrations",
+  },
+  verification: {
+    group: "DATA & QUEUES",
+    label: "Directory Matrix",
+    breadcrumb: "Directory",
+  },
+  quotes: {
+    group: "DATA & QUEUES",
+    label: "Quote Enquiries",
+    breadcrumb: "Quotes",
+  },
+  claims: {
+    group: "DATA & QUEUES",
+    label: "Ownership Claims",
+    breadcrumb: "Claims",
+  },
+  contacts: {
+    group: "DATA & QUEUES",
+    label: "Contact Inbox",
+    breadcrumb: "Inbox",
+  },
+};
+
 function StatusTag({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    approved: "bg-mint text-obsidian",
-    matched: "bg-mint/75 text-obsidian",
-    contacted: "bg-tint text-brand ring-1 ring-teal/30",
-    pending: "bg-blush text-obsidian",
-    new: "bg-canvas text-obsidian ring-1 ring-border",
-    rejected: "bg-red-100 text-red-800",
-    closed: "bg-canvas text-muted ring-1 ring-border",
+    approved: "bg-mint text-obsidian border-obsidian/15",
+    matched: "bg-mint/75 text-obsidian border-obsidian/15",
+    contacted: "bg-tint text-brand border-teal/30",
+    in_progress: "bg-tint text-brand border-teal/30",
+    resolved: "bg-mint text-obsidian border-obsidian/15",
+    pending: "bg-blush text-obsidian border-obsidian/15",
+    new: "bg-canvas text-obsidian border-border",
+    rejected: "bg-red-50 text-red-800 border-red-200",
+    closed: "bg-canvas text-muted border-border",
   };
 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize",
+        "inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-bold capitalize",
         styles[status] ?? styles.new
       )}
     >
-      {status}
+      {status.replace("_", " ")}
     </span>
   );
 }
@@ -316,6 +183,34 @@ function TactileSwitch({
   );
 }
 
+async function runChunkedPost<T extends { ok?: boolean; error?: string; affected?: number; publishedCount?: number }>(
+  url: string,
+  ids: string[],
+  extraPayload: Record<string, unknown>,
+  chunkSize = 40
+): Promise<{ totalAffected: number; totalPublished: number }> {
+  let totalAffected = 0;
+  let totalPublished = 0;
+
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize);
+    const res = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: chunk, ...extraPayload }),
+    });
+    const json = (await res.json()) as T;
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || "Bulk action failed.");
+    }
+    totalAffected += json.affected ?? chunk.length;
+    totalPublished += json.publishedCount ?? 0;
+  }
+
+  return { totalAffected, totalPublished };
+}
+
 export function AdminDashboard({
   keyRequired,
   notConfigured = false,
@@ -323,34 +218,71 @@ export function AdminDashboard({
   keyRequired: boolean;
   notConfigured?: boolean;
 }) {
-  const [keyInput, setKeyInput] = React.useState<string>("");
-  const [needsAuth, setNeedsAuth] = React.useState<boolean>(keyRequired);
+  const [keyInput, setKeyInput] = React.useState("");
+  const [needsAuth, setNeedsAuth] = React.useState(keyRequired);
   const [serverNotConfigured, setServerNotConfigured] =
-    React.useState<boolean>(notConfigured);
+    React.useState(notConfigured);
   const [data, setData] = React.useState<OverviewPayload | null>(null);
-  const [loading, setLoading] = React.useState<boolean>(true);
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [section, setSection] = React.useState<AdminSection>("overview");
-  const [searchQuery, setSearchQuery] = React.useState<string>("");
-  const [cityFilter, setCityFilter] = React.useState<string>("all");
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+
+  // Global workbench filters
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [cityFilter, setCityFilter] = React.useState("all");
+
+  // Registration queue filters & bulk selection
+  const [regStatusFilter, setRegStatusFilter] = React.useState<
+    "all" | "pending" | "approved" | "rejected"
+  >("pending");
+  const [regSchemeFilter, setRegSchemeFilter] = React.useState("all");
+  const [regSignalFilter, setRegSignalFilter] = React.useState<
+    "all" | "email" | "website" | "ozev"
+  >("all");
+  const [regPage, setRegPage] = React.useState(1);
+  const [regPageSize, setRegPageSize] = React.useState(25);
+  const [selectedRegIds, setSelectedRegIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
+  const [expandedRegId, setExpandedRegId] = React.useState<string | null>(null);
+  const [reviewNotesMap, setReviewNotesMap] = React.useState<
+    Record<string, string>
+  >({});
+
+  // Directory verification filters & bulk selection
   const [auditFilter, setAuditFilter] = React.useState<
-    "all" | "needs_review" | "sponsored"
+    "all" | "live" | "needs_review" | "verified" | "sponsored" | "demo"
+  >("all");
+  const [instPage, setInstPage] = React.useState(1);
+  const [instPageSize, setInstPageSize] = React.useState(25);
+  const [selectedInstIds, setSelectedInstIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
+
+  // Quotes filters & bulk selection
+  const [quoteStatusFilter, setQuoteStatusFilter] = React.useState<
+    "all" | "new" | "matched" | "contacted" | "closed"
   >("all");
   const [expandedQuoteId, setExpandedQuoteId] = React.useState<string | null>(
     null
   );
-  const [reviewNotesMap, setReviewNotesMap] = React.useState<
-    Record<string, string>
-  >({});
-  const [editorOpen, setEditorOpen] = React.useState<boolean>(false);
+  const [selectedQuoteIds, setSelectedQuoteIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
+
+  // Editor modal & busy states
+  const [editorOpen, setEditorOpen] = React.useState(false);
   const [editingInstaller, setEditingInstaller] =
     React.useState<EditableInstallerData | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [mobileNavOpen, setMobileNavOpen] = React.useState<boolean>(false);
-  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const [bulkBusyLabel, setBulkBusyLabel] = React.useState<string | null>(null);
+  const [confirmDeleteScope, setConfirmDeleteScope] = React.useState<
+    "registrations" | "installers" | "quotes" | null
+  >(null);
 
-  const jsonHeaders: HeadersInit = { "Content-Type": "application/json" };
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadOverview = React.useCallback(async () => {
     setLoading(true);
@@ -365,8 +297,6 @@ export function AdminDashboard({
         error?: string;
         notConfigured?: boolean;
         requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
       };
       if (res.status === 503 && json.notConfigured) {
         setServerNotConfigured(true);
@@ -402,7 +332,6 @@ export function AdminDashboard({
     }
   }, [loadOverview, notConfigured]);
 
-  // Cmd/Ctrl+K quick search focus
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -416,10 +345,22 @@ export function AdminDashboard({
 
   React.useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
+    const timer = window.setTimeout(() => setToast(null), 4500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Reset pagination when filters change
+  React.useEffect(() => {
+    setRegPage(1);
+    setConfirmDeleteScope(null);
+  }, [searchQuery, cityFilter, regStatusFilter, regSchemeFilter, regSignalFilter]);
+
+  React.useEffect(() => {
+    setInstPage(1);
+    setConfirmDeleteScope(null);
+  }, [searchQuery, cityFilter, auditFilter]);
+
+  // ---- Auth handlers ----
   async function handleUnlock(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -428,16 +369,13 @@ export function AdminDashboard({
       const res = await fetch("/api/admin/session", {
         method: "POST",
         credentials: "same-origin",
-        headers: jsonHeaders,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: keyInput.trim() }),
       });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
+      const json = (await res.json()) as {
         ok?: boolean;
         error?: string;
         notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
       };
       if (res.status === 503 && json.notConfigured) {
         setServerNotConfigured(true);
@@ -458,103 +396,159 @@ export function AdminDashboard({
   }
 
   async function handleSignOut() {
-    await fetch("/api/admin/session", {
-      method: "DELETE",
-      credentials: "same-origin",
-    });
-    setData(null);
-    setNeedsAuth(true);
-    setToast(null);
-  }
-
-  async function updateQuoteStatus(id: string, status: string) {
-    setBusyId(id);
+    setBusyId("logout");
     try {
-      const res = await fetch(`/api/admin/quotes/${id}`, {
-        method: "PATCH",
+      await fetch("/api/admin/session", {
+        method: "DELETE",
         credentials: "same-origin",
-        headers: jsonHeaders,
-        body: JSON.stringify({ status }),
       });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(`Quote status saved as ${status}.`);
-      await loadOverview();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Quote update failed.");
     } finally {
       setBusyId(null);
+      setData(null);
+      setNeedsAuth(true);
     }
   }
 
-  async function updateContactStatus(id: string, status: string) {
-    setBusyId(id);
-    try {
-      const res = await fetch(`/api/admin/contacts/${id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: jsonHeaders,
-        body: JSON.stringify({ status }),
-      });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(`Contact enquiry marked ${status.replace("_", " ")}.`);
-      await loadOverview();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Contact update failed.");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
+  // ---- Single-row mutation handlers ----
   async function reviewRegistration(
     id: string,
-    status: "approved" | "rejected"
+    status: "approved" | "rejected" | "pending"
   ) {
     setBusyId(id);
+    setError(null);
     try {
       const res = await fetch(`/api/admin/registrations/${id}`, {
         method: "PATCH",
         credentials: "same-origin",
-        headers: jsonHeaders,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status,
-          reviewNotes: reviewNotesMap[id]?.trim() || undefined,
+          reviewNotes: reviewNotesMap[id] ?? undefined,
         }),
       });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
+      const json = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
         approvedInstallerSlug?: string | null;
-        deletedCount?: number;
       };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to update registration.");
+      }
       setToast(
         status === "approved" && json.approvedInstallerSlug
-          ? `Published /installers/${json.approvedInstallerSlug}.`
-          : `Registration ${status}.`
+          ? `Approved & published /installers/${json.approvedInstallerSlug}`
+          : `Registration marked ${status}.`
       );
       await loadOverview();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Registration update failed."
-      );
+      setError(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function toggleVerificationFlag(
+    installerId: string,
+    field:
+      | "companyClaimed"
+      | "companyRegistrationChecked"
+      | "certificationIndependentlyVerified"
+      | "contactDetailsConfirmed"
+      | "isSponsored",
+    nextValue: boolean
+  ) {
+    setBusyId(`${installerId}:${field}`);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/installers/${installerId}/verification`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: nextValue }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Unable to update verification.");
+      }
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteInstaller(id: string, name: string) {
+    if (!window.confirm(`Delete "${name}" from the directory?`)) return;
+    setBusyId(`del:${id}`);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/installers/${id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Delete failed.");
+      setToast(`Deleted ${name}.`);
+      setSelectedInstIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function purgeDemoRecords() {
+    if (
+      !window.confirm(
+        "Remove all seeded demonstration installer profiles from the database?"
+      )
+    ) {
+      return;
+    }
+    setBusyId("purge-demo");
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/demo", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        deletedCount?: number;
+      };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Purge failed.");
+      setToast(`Removed ${json.deletedCount ?? 0} demo installer records.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Purge failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function updateQuoteStatus(id: string, status: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/quotes/${id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
+      setToast(`Quote updated to ${status}.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
       setBusyId(null);
     }
@@ -562,1096 +556,1686 @@ export function AdminDashboard({
 
   async function reviewClaim(id: string, status: "approved" | "rejected") {
     setBusyId(id);
+    setError(null);
     try {
       const res = await fetch(`/api/admin/claims/${id}`, {
         method: "PATCH",
         credentials: "same-origin",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          status,
-          reviewNotes: reviewNotesMap[id]?.trim() || undefined,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
       });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
+      const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(
-        status === "approved"
-          ? "Claim approved and installer marked claimed."
-          : "Claim rejected."
-      );
+      setToast(`Claim ${status}.`);
       await loadOverview();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Claim update failed.");
+      setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
       setBusyId(null);
     }
   }
 
-  async function toggleVerification(
-    installer: AdminInstaller,
-    field:
-      | "companyClaimed"
-      | "companyRegistrationChecked"
-      | "certificationIndependentlyVerified"
-      | "contactDetailsConfirmed"
-      | "isSponsored"
+  async function updateContactStatus(id: string, status: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/contacts/${id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
+      setToast(`Message marked ${status.replace("_", " ")}.`);
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // ---- Bulk Operation Handlers ----
+  async function handleBulkRegistrations(
+    action: "approve" | "reject" | "pending" | "delete"
   ) {
-    setBusyId(`${installer.id}:${field}`);
-    try {
-      const res = await fetch(
-        `/api/admin/installers/${installer.id}/verification`,
-        {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: jsonHeaders,
-          body: JSON.stringify({ [field]: !installer[field] }),
-        }
-      );
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(
-        `Saved audit update for ${installer.name.replace(" (Demo Listing)", "")}.`
-      );
-      await loadOverview();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Verification update failed."
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
+    const ids = [...selectedRegIds];
+    if (ids.length === 0) return;
 
-  async function verifyAllFourChecks(installer: AdminInstaller) {
-    setBusyId(`${installer.id}:all`);
-    try {
-      const res = await fetch(
-        `/api/admin/installers/${installer.id}/verification`,
-        {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: jsonHeaders,
-          body: JSON.stringify({
-            companyClaimed: true,
-            companyRegistrationChecked: true,
-            certificationIndependentlyVerified: true,
-            contactDetailsConfirmed: true,
-          }),
-        }
-      );
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Update failed.");
-      setToast(
-        `All 4 audit checks verified for ${installer.name.replace(" (Demo Listing)", "")}.`
-      );
-      await loadOverview();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Verification update failed."
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function deleteInstaller(installer: AdminInstaller) {
-    const cleanName = installer.name.replace(" (Demo Listing)", "");
-    if (!window.confirm(`Permanently delete "${cleanName}" from the directory?`)) {
+    if (action === "delete" && confirmDeleteScope !== "registrations") {
+      setConfirmDeleteScope("registrations");
       return;
     }
-    setBusyId(`${installer.id}:delete`);
+
+    setConfirmDeleteScope(null);
+    setError(null);
+    setBulkBusyLabel(
+      action === "approve"
+        ? `Publishing ${ids.length} contractors...`
+        : action === "delete"
+          ? `Deleting ${ids.length} registrations...`
+          : `Updating ${ids.length} registrations...`
+    );
+
     try {
-      const res = await fetch(`/api/admin/installers/${installer.id}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Delete failed.");
-      setToast(`Removed ${cleanName} from the directory.`);
+      const { totalAffected, totalPublished } = await runChunkedPost(
+        "/api/admin/registrations/bulk",
+        ids,
+        { action },
+        action === "approve" ? 25 : 60
+      );
+      setSelectedRegIds(new Set());
+      setToast(
+        action === "approve"
+          ? `Approved ${totalAffected} registrations (${totalPublished} newly published live).`
+          : action === "delete"
+            ? `Deleted ${totalAffected} registrations.`
+            : `Updated ${totalAffected} registrations to ${action}.`
+      );
       await loadOverview();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to delete installer.");
+      setError(err instanceof Error ? err.message : "Bulk operation failed.");
     } finally {
-      setBusyId(null);
+      setBulkBusyLabel(null);
     }
   }
 
-  async function purgeDemoListings() {
-    if (
-      !window.confirm(
-        `Delete all ${data?.counts.demoInstallers ?? 0} demonstration installer profiles? Live listings and city hubs will not be affected.`
-      )
-    ) {
+  async function handleBulkInstallers(
+    action:
+      | "verify_scheme"
+      | "unverify_scheme"
+      | "confirm_contact"
+      | "check_registration"
+      | "set_sponsored"
+      | "unset_sponsored"
+      | "delete"
+  ) {
+    const ids = [...selectedInstIds];
+    if (ids.length === 0) return;
+
+    if (action === "delete" && confirmDeleteScope !== "installers") {
+      setConfirmDeleteScope("installers");
       return;
     }
-    setBusyId("purge-demo");
+
+    setConfirmDeleteScope(null);
+    setError(null);
+    setBulkBusyLabel(`Applying "${action.replace("_", " ")}" to ${ids.length}...`);
+
     try {
-      const res = await fetch("/api/admin/demo", {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json = (await res.json()) as Partial<OverviewPayload> & {
-        ok?: boolean;
-        error?: string;
-        notConfigured?: boolean;
-        requiresKey?: boolean;
-        approvedInstallerSlug?: string | null;
-        deletedCount?: number;
-      };
-      if (!res.ok || !json.ok) throw new Error(json.error || "Purge failed.");
-      setToast(`Purged ${json.deletedCount} demonstration installer profiles.`);
+      const { totalAffected } = await runChunkedPost(
+        "/api/admin/installers/bulk",
+        ids,
+        { action },
+        50
+      );
+      setSelectedInstIds(new Set());
+      setToast(
+        action === "delete"
+          ? `Deleted ${totalAffected} directory listings.`
+          : `Updated ${totalAffected} directory listings.`
+      );
       await loadOverview();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to purge demo records."
-      );
+      setError(err instanceof Error ? err.message : "Bulk operation failed.");
     } finally {
-      setBusyId(null);
+      setBulkBusyLabel(null);
     }
   }
 
-  function openEditModal(installer: AdminInstaller) {
+  async function handleBulkQuotes(
+    payload: { action: "status"; status: string } | { action: "delete" }
+  ) {
+    const ids = [...selectedQuoteIds];
+    if (ids.length === 0) return;
+
+    if (payload.action === "delete" && confirmDeleteScope !== "quotes") {
+      setConfirmDeleteScope("quotes");
+      return;
+    }
+
+    setConfirmDeleteScope(null);
+    setError(null);
+    setBulkBusyLabel(`Updating ${ids.length} quotes...`);
+
+    try {
+      const { totalAffected } = await runChunkedPost(
+        "/api/admin/quotes/bulk",
+        ids,
+        payload,
+        50
+      );
+      setSelectedQuoteIds(new Set());
+      setToast(
+        payload.action === "delete"
+          ? `Deleted ${totalAffected} quote enquiries.`
+          : `Marked ${totalAffected} quotes as ${payload.status}.`
+      );
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Bulk operation failed.");
+    } finally {
+      setBulkBusyLabel(null);
+    }
+  }
+
+  function openEditModal(inst: AdminInstaller) {
     setEditingInstaller({
-      id: installer.id,
-      name: installer.name,
-      slug: installer.slug,
-      citySlug: installer.citySlug,
-      shortDescription: installer.shortDescription,
-      description: installer.description,
-      postcodeAreas: safeParseArray(installer.postcodeAreasJson),
-      serviceAreas: safeParseArray(installer.serviceAreasJson),
-      segments: safeParseArray(installer.segmentsJson).filter(
-        (s): s is "residential" | "commercial" =>
-          s === "residential" || s === "commercial"
-      ),
-      services: safeParseArray(installer.servicesJson),
-      chargerBrands: safeParseArray(installer.chargerBrandsJson),
-      websiteUrl: installer.websiteUrl,
-      phoneDisplay: installer.phoneDisplay,
-      emailDisplay: installer.emailDisplay,
-      openingHoursSummary: installer.openingHoursSummary,
-      registrationNote: installer.registrationNote,
-      isDemoRecord: installer.isDemoRecord,
-      isSponsored: installer.isSponsored,
-      companyClaimed: installer.companyClaimed,
-      companyRegistrationChecked: installer.companyRegistrationChecked,
+      id: inst.id,
+      slug: inst.slug,
+      name: inst.name,
+      citySlug: inst.citySlug,
+      shortDescription: inst.shortDescription,
+      description: inst.description,
+      postcodeAreas: safeParseArray(inst.postcodeAreasJson),
+      serviceAreas: safeParseArray(inst.serviceAreasJson),
+      segments: safeParseArray(inst.segmentsJson) as Array<
+        "residential" | "commercial"
+      >,
+      services: safeParseArray(inst.servicesJson),
+      chargerBrands: safeParseArray(inst.chargerBrandsJson),
+      websiteUrl: inst.websiteUrl,
+      phoneDisplay: inst.phoneDisplay,
+      emailDisplay: inst.emailDisplay,
+      openingHoursSummary: inst.openingHoursSummary,
+      registrationNote: inst.registrationNote,
+      isDemoRecord: inst.isDemoRecord,
+      isSponsored: inst.isSponsored,
+      companyClaimed: inst.companyClaimed,
+      companyRegistrationChecked: inst.companyRegistrationChecked,
       certificationIndependentlyVerified:
-        installer.certificationIndependentlyVerified,
-      contactDetailsConfirmed: installer.contactDetailsConfirmed,
+        inst.certificationIndependentlyVerified,
+      contactDetailsConfirmed: inst.contactDetailsConfirmed,
     });
     setEditorOpen(true);
   }
 
+  // ---- Filtered datasets ----
   const q = searchQuery.trim().toLowerCase();
 
-  const filteredQuotes = React.useMemo(() => {
-    if (!data) return [];
-    if (!q) return data.quotes;
-    return data.quotes.filter(
-      (item) =>
-        item.referenceId.toLowerCase().includes(q) ||
-        item.fullName.toLowerCase().includes(q) ||
-        item.postcode.toLowerCase().includes(q) ||
-        item.email.toLowerCase().includes(q) ||
-        item.installationType.toLowerCase().includes(q)
-    );
-  }, [data, q]);
-
   const filteredRegistrations = React.useMemo(() => {
-    if (!data) return [];
-    if (!q) return data.registrations;
-    return data.registrations.filter(
-      (item) =>
-        item.companyName.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q) ||
-        item.schemeMembership.toLowerCase().includes(q) ||
-        item.referenceId.toLowerCase().includes(q)
-    );
-  }, [data, q]);
-
-  const filteredClaims = React.useMemo(() => {
-    if (!data) return [];
-    if (!q) return data.claims;
-    return data.claims.filter(
-      (item) =>
-        item.installerSlug.toLowerCase().includes(q) ||
-        item.claimantName.toLowerCase().includes(q) ||
-        item.businessEmail.toLowerCase().includes(q) ||
-        item.referenceId.toLowerCase().includes(q)
-    );
-  }, [data, q]);
-
-  const filteredContacts = React.useMemo(() => {
-    if (!data) return [];
-    if (!q) return data.contactMessages;
-    return data.contactMessages.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.email.toLowerCase().includes(q) ||
-        item.topic.toLowerCase().includes(q) ||
-        item.message.toLowerCase().includes(q) ||
-        item.referenceId.toLowerCase().includes(q)
-    );
-  }, [data, q]);
-
-  const uniqueCities = React.useMemo(() => {
-    if (!data) return [];
-    return Array.from(new Set(data.installers.map((i) => i.cityName))).sort();
-  }, [data]);
-
-  const filteredInstallers = React.useMemo(() => {
-    if (!data) return [];
-    return data.installers.filter((item) => {
-      if (cityFilter !== "all" && item.cityName !== cityFilter) return false;
-      if (auditFilter === "needs_review" && countAuditScore(item) === 4) {
+    const list = data?.registrations ?? [];
+    return list.filter((r) => {
+      if (regStatusFilter !== "all" && r.status !== regStatusFilter) return false;
+      if (
+        cityFilter !== "all" &&
+        r.city.trim().toLowerCase() !== cityFilter.toLowerCase()
+      ) {
         return false;
       }
-      if (auditFilter === "sponsored" && !item.isSponsored) return false;
+      if (regSchemeFilter !== "all" && r.schemeMembership !== regSchemeFilter) {
+        return false;
+      }
+      if (regSignalFilter === "email" && !(r.email && r.email.includes("@"))) {
+        return false;
+      }
+      if (regSignalFilter === "website" && !r.websiteUrl) return false;
+      if (regSignalFilter === "ozev" && r.ozevAuthorised !== "yes") return false;
       if (q) {
-        return (
-          item.name.toLowerCase().includes(q) ||
-          item.cityName.toLowerCase().includes(q) ||
-          item.slug.toLowerCase().includes(q)
-        );
+        const hay =
+          `${r.companyName} ${r.city} ${r.postcodeAreas} ${r.email} ${r.phone} ${r.referenceId} ${r.schemeMembership} ${r.schemeRegistrationNumber ?? ""} ${r.reviewNotes ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [data, q, cityFilter, auditFilter]);
+  }, [
+    data?.registrations,
+    regStatusFilter,
+    cityFilter,
+    regSchemeFilter,
+    regSignalFilter,
+    q,
+  ]);
 
-  const auditSummary = React.useMemo(() => {
-    if (!data || data.installers.length === 0) return null;
-    const total = data.installers.length;
-    const claimed = data.installers.filter((i) => i.companyClaimed).length;
-    const regChecked = data.installers.filter(
-      (i) => i.companyRegistrationChecked
-    ).length;
-    const schemeVerified = data.installers.filter(
-      (i) => i.certificationIndependentlyVerified
-    ).length;
-    const contactConfirmed = data.installers.filter(
-      (i) => i.contactDetailsConfirmed
-    ).length;
-    const sponsored = data.installers.filter((i) => i.isSponsored).length;
+  const regTotalPages = Math.max(
+    1,
+    Math.ceil(filteredRegistrations.length / regPageSize)
+  );
+  const pagedRegistrations = React.useMemo(
+    () =>
+      filteredRegistrations.slice(
+        (regPage - 1) * regPageSize,
+        regPage * regPageSize
+      ),
+    [filteredRegistrations, regPage, regPageSize]
+  );
 
-    return {
-      total,
-      sponsored,
-      tiers: [
-        { num: "01", label: "Profile claimed", count: claimed },
-        { num: "02", label: "UK company registration", count: regChecked },
-        { num: "03", label: "Official scheme register", count: schemeVerified },
-        { num: "04", label: "Direct contact & postcodes", count: contactConfirmed },
-      ],
-    };
-  }, [data]);
+  const filteredInstallers = React.useMemo(() => {
+    const list = data?.installers ?? [];
+    return list.filter((inst) => {
+      if (
+        cityFilter !== "all" &&
+        inst.cityName.toLowerCase() !== cityFilter.toLowerCase() &&
+        inst.citySlug.toLowerCase() !== cityFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (auditFilter === "live" && inst.isDemoRecord) return false;
+      if (auditFilter === "demo" && !inst.isDemoRecord) return false;
+      if (
+        auditFilter === "needs_review" &&
+        (inst.isDemoRecord || inst.certificationIndependentlyVerified)
+      ) {
+        return false;
+      }
+      if (
+        auditFilter === "verified" &&
+        !inst.certificationIndependentlyVerified
+      ) {
+        return false;
+      }
+      if (auditFilter === "sponsored" && !inst.isSponsored) return false;
+      if (q) {
+        const hay =
+          `${inst.name} ${inst.cityName} ${inst.region} ${inst.postcodeAreasJson} ${inst.emailDisplay ?? ""} ${inst.phoneDisplay ?? ""} ${inst.slug}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data?.installers, cityFilter, auditFilter, q]);
 
-  if (serverNotConfigured) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-obsidian px-4">
-        <div className="w-full max-w-md rounded-[26px] border border-white/12 bg-white p-7 text-obsidian shadow-2xl">
-          <div className="flex items-center gap-2.5 text-sm font-bold text-obsidian">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-700">
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="leading-none">Admin Console Locked</p>
-              <p className="mt-1 text-[11px] font-medium text-muted">
-                Production fail-closed safeguard active
-              </p>
-            </div>
-          </div>
-          <p className="mt-4 text-xs leading-relaxed text-muted">
-            Set the{" "}
-            <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian ring-1 ring-border">
-              ADMIN_ACCESS_KEY
-            </code>{" "}
-            secret in your Cloudflare Worker or hosting environment to enable
-            operations access.
-          </p>
-          <div className="mt-5">
-            <Link
-              href="/"
-              className="inline-flex h-10 items-center justify-center rounded-full bg-obsidian px-5 text-xs font-bold text-white hover:bg-forest"
-            >
-              Return to directory
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  const instTotalPages = Math.max(
+    1,
+    Math.ceil(filteredInstallers.length / instPageSize)
+  );
+  const pagedInstallers = React.useMemo(
+    () =>
+      filteredInstallers.slice(
+        (instPage - 1) * instPageSize,
+        instPage * instPageSize
+      ),
+    [filteredInstallers, instPage, instPageSize]
+  );
+
+  const filteredQuotes = React.useMemo(() => {
+    const list = data?.quotes ?? [];
+    return list.filter((item) => {
+      if (quoteStatusFilter !== "all" && item.status !== quoteStatusFilter) {
+        return false;
+      }
+      if (q) {
+        const hay =
+          `${item.referenceId} ${item.fullName} ${item.email} ${item.postcode} ${item.preferredBrand} ${item.propertyType}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data?.quotes, quoteStatusFilter, q]);
+
+  // Selection helpers
+  const allRegsOnPageSelected =
+    pagedRegistrations.length > 0 &&
+    pagedRegistrations.every((r) => selectedRegIds.has(r.id));
+
+  const allInstOnPageSelected =
+    pagedInstallers.length > 0 &&
+    pagedInstallers.every((i) => selectedInstIds.has(i.id));
+
+  const allQuotesSelected =
+    filteredQuotes.length > 0 &&
+    filteredQuotes.every((item) => selectedQuoteIds.has(item.id));
+
+  function toggleSetItem(
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    id: string
+  ) {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
+  function togglePageSelection(
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    items: Array<{ id: string }>,
+    allSelected: boolean
+  ) {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        for (const item of items) next.delete(item.id);
+      } else {
+        for (const item of items) next.add(item.id);
+      }
+      return next;
+    });
+  }
+
+  // City dropdown options with counts
+  const cityCounts = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of data?.registrations ?? []) {
+      const key = r.city.trim();
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    for (const i of data?.installers ?? []) {
+      if (!i.isDemoRecord) {
+        map.set(i.cityName, (map.get(i.cityName) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [data?.registrations, data?.installers]);
+
+  // ---- Auth Gate View ----
   if (needsAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-obsidian px-4">
-        <div className="w-full max-w-sm rounded-[26px] border border-white/12 bg-white p-7 text-obsidian shadow-2xl">
-          <div className="flex items-center gap-2.5 text-sm font-bold text-obsidian">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-obsidian text-aqua">
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-border border-b-2 bg-white p-7 shadow-sm">
+          <div className="flex items-center justify-between">
+            <BrandWordmark subtitle="Operations Workbench" />
+            <span className="rounded bg-mint px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-obsidian">
+              Admin
             </span>
-            <div>
-              <p className="leading-none">EVInstallConnect</p>
-              <p className="mt-1 text-[11px] font-medium text-muted">
-                Operations &amp; Audit Console
-              </p>
+          </div>
+
+          <div className="mt-6 border-t border-border pt-6">
+            <h1 className="font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-obsidian">
+              {serverNotConfigured
+                ? "Admin authentication not configured"
+                : "Sign in to EVInstallConnect Admin"}
+            </h1>
+            <p className="mt-1.5 text-sm text-muted">
+              {serverNotConfigured
+                ? "Set ADMIN_ACCESS_KEY and ADMIN_SESSION_SECRET on your Cloudflare Worker before opening the operations workbench."
+                : "Enter your admin access key to manage UK contractor verification, bulk publishing, and quote routing."}
+            </p>
+
+            {error ? (
+              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                {error}
+              </div>
+            ) : null}
+
+            {!serverNotConfigured ? (
+              <form onSubmit={handleUnlock} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-access-key"
+                    className="block text-xs font-bold text-obsidian"
+                  >
+                    Admin access key
+                  </label>
+                  <div className="relative mt-1.5">
+                    <KeyRound
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="admin-access-key"
+                      type="password"
+                      autoFocus
+                      required
+                      value={keyInput}
+                      onChange={(e) => setKeyInput(e.target.value)}
+                      placeholder="Enter access key..."
+                      className="h-10 w-full rounded-lg border border-border bg-canvas pl-9 pr-3 text-sm text-obsidian outline-none focus:border-obsidian focus:bg-white"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busyId === "login" || !keyInput.trim()}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-obsidian px-4 text-sm font-bold text-aqua transition-colors hover:bg-forest disabled:opacity-50 cursor-pointer"
+                >
+                  {busyId === "login" ? "Verifying..." : "Open Workbench"}
+                </button>
+              </form>
+            ) : null}
+
+            <div className="mt-5 flex items-center justify-between border-t border-border pt-4 text-xs text-muted">
+              <Link href="/" className="font-semibold text-obsidian hover:underline">
+                &larr; Return to public site
+              </Link>
+              <span className="font-mono text-[10px]">HMAC Session</span>
             </div>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-muted">
-            Enter your configured{" "}
-            <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian ring-1 ring-border">
-              ADMIN_ACCESS_KEY
-            </code>{" "}
-            to start an encrypted HttpOnly admin session.
-          </p>
-          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Enter access key"
-              required
-              className="h-11 w-full rounded-xl border border-border-strong bg-canvas px-3.5 text-xs font-medium text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
-            />
-            {error ? (
-              <p className="text-xs font-semibold text-red-700">{error}</p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={busyId === "login"}
-              className="h-11 w-full rounded-full bg-obsidian px-4 text-xs font-bold text-white transition-colors hover:bg-forest cursor-pointer disabled:opacity-50"
-            >
-              {busyId === "login" ? "Verifying..." : "Sign in to console"}
-            </button>
-          </form>
         </div>
       </div>
     );
   }
 
+  // ---- Navigation Sidebar Content ----
   const navItems: Array<{
     id: AdminSection;
-    label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
+    badgeTone?: "blush" | "mint" | "neutral";
   }> = [
-    { id: "overview", label: "Overview", icon: LayoutGrid },
-    {
-      id: "quotes",
-      label: "Quote enquiries",
-      icon: Inbox,
-      badge: data?.counts.quotes,
-    },
+    { id: "overview", icon: BarChart3 },
     {
       id: "registrations",
-      label: "Registrations",
-      icon: Building2,
-      badge: data?.counts.pendingRegistrations,
-    },
-    {
-      id: "claims",
-      label: "Profile claims",
       icon: FileCheck2,
-      badge: data?.counts.pendingClaims,
-    },
-    {
-      id: "contacts",
-      label: "Contact inbox",
-      icon: Mail,
-      badge: data?.counts.newContactMessages,
+      badge: data?.counts.pendingRegistrations,
+      badgeTone: (data?.counts.pendingRegistrations ?? 0) > 0 ? "blush" : "neutral",
     },
     {
       id: "verification",
-      label: "Directory & audit",
       icon: ShieldCheck,
-      badge: data?.counts.installers,
+      badge: data?.counts.liveInstallers,
+      badgeTone: "mint",
+    },
+    {
+      id: "quotes",
+      icon: Inbox,
+      badge: data?.counts.quotes,
+      badgeTone: "neutral",
+    },
+    {
+      id: "claims",
+      icon: Building2,
+      badge: data?.counts.pendingClaims,
+      badgeTone: (data?.counts.pendingClaims ?? 0) > 0 ? "blush" : "neutral",
+    },
+    {
+      id: "contacts",
+      icon: Mail,
+      badge: data?.counts.newContactMessages,
+      badgeTone: (data?.counts.newContactMessages ?? 0) > 0 ? "blush" : "neutral",
     },
   ];
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-obsidian p-4 text-white">
-      <div>
-        {/* Brand Header */}
-        <div className="flex items-center justify-between px-2 py-1.5">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-sm font-bold tracking-tight text-white transition-opacity hover:opacity-90"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-aqua text-obsidian">
-              <Zap className="h-4 w-4 fill-current" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="leading-none">EVInstallConnect</p>
-              <p className="mt-0.5 text-[10px] font-medium text-mint/70">
-                Operations Console
-              </p>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(false)}
-            className="rounded-lg p-1 text-white/60 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer"
-            aria-label="Close navigation"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+  const renderSidebar = () => (
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex h-14 items-center justify-between border-b border-border px-4">
+        <Link href="/admin" className="inline-flex items-center">
+          <BrandWordmark size="sm" subtitle="Operations" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(false)}
+          className="rounded-md p-1.5 text-muted hover:bg-canvas hover:text-obsidian lg:hidden cursor-pointer"
+          aria-label="Close sidebar"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        <div className="mt-6">
-          <p className="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">
-            Workbenches
-          </p>
-          <nav className="mt-2 space-y-1" aria-label="Admin sections">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setSection(item.id);
-                    setMobileNavOpen(false);
-                  }}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer",
-                    active
-                      ? "bg-forest font-bold text-white ring-1 ring-aqua/30"
-                      : "font-medium text-white/70 hover:bg-white/[0.06] hover:text-white"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
+      <div className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {(["ANALYTICS", "DATA & QUEUES"] as const).map((group) => (
+          <div key={group}>
+            <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+              {group}
+            </p>
+            <nav className="space-y-0.5" aria-label={group}>
+              {navItems
+                .filter((item) => SECTION_META[item.id].group === group)
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = section === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSection(item.id);
+                        setMobileNavOpen(false);
+                      }}
                       className={cn(
-                        "h-4 w-4",
-                        active ? "text-aqua" : "text-white/50"
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined ? (
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums",
+                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold transition-colors cursor-pointer",
                         active
-                          ? "bg-aqua text-obsidian"
-                          : "bg-white/10 text-white/75"
+                          ? "bg-obsidian text-white shadow-xs"
+                          : "text-obsidian/80 hover:bg-canvas hover:text-obsidian"
                       )}
                     >
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+                      <span className="flex items-center gap-2.5 truncate">
+                        <Icon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            active ? "text-aqua" : "text-muted"
+                          )}
+                        />
+                        <span className="truncate">
+                          {SECTION_META[item.id].label}
+                        </span>
+                      </span>
+                      {item.badge !== undefined ? (
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                            active
+                              ? "bg-white/15 text-aqua"
+                              : item.badgeTone === "blush"
+                                ? "bg-blush text-obsidian"
+                                : item.badgeTone === "mint"
+                                  ? "bg-mint/70 text-obsidian"
+                                  : "bg-canvas text-muted ring-1 ring-border"
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+            </nav>
+          </div>
+        ))}
 
-        {/* Datastore Telemetry */}
-        <div className="mt-7 border-t border-white/10 pt-5">
-          <p className="px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">
-            Datastore
+        {/* Quick CSV Exports */}
+        <div className="border-t border-border pt-4">
+          <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+            EXPORT CSV
           </p>
-          <div className="mt-2 rounded-2xl border border-white/10 bg-forest/55 p-3 text-xs">
-            <div className="flex items-center gap-2 font-bold text-white">
-              <span className="h-2 w-2 rounded-full bg-aqua" />
-              <span>
-                {data?.databaseMode === "cloudflare-d1-binding"
-                  ? "Cloudflare D1 (Binding)"
-                  : data?.databaseMode === "cloudflare-d1-http"
-                    ? "Cloudflare D1 HTTP"
-                    : "Local SQLite"}
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] text-white/60">
-              Prisma 7 &middot; Dual SQLite / D1 ready
-            </p>
+          <div className="grid grid-cols-3 gap-1.5 px-1">
+            {(
+              [
+                { type: "registrations", label: "Queue" },
+                { type: "installers", label: "Live" },
+                { type: "quotes", label: "Quotes" },
+              ] as const
+            ).map((exp) => (
+              <a
+                key={exp.type}
+                href={`/api/admin/export?type=${exp.type}`}
+                className="inline-flex items-center justify-center gap-1 rounded-md border border-border bg-canvas py-1.5 text-[11px] font-semibold text-obsidian hover:border-obsidian/30 hover:bg-mint/30"
+              >
+                <Download className="h-3 w-3 text-brand" />
+                {exp.label}
+              </a>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Storefront Quick Links */}
-      <div className="space-y-1 border-t border-white/10 pt-3">
-        <Link
-          href="/"
-          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
-        >
-          <span>View homepage</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-aqua" />
-        </Link>
-        <Link
-          href="/installers"
-          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
-        >
-          <span>Open directory</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-white/50" />
-        </Link>
-        <Link
-          href="/request-a-quote"
-          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
-        >
-          <span>Test quote form</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-white/50" />
-        </Link>
-        {keyRequired ? (
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-red-300 transition-colors hover:bg-white/[0.06] hover:text-red-200 cursor-pointer"
+      {/* Bottom Rail Status + Sign Out */}
+      <div className="space-y-2 border-t border-border bg-canvas/70 p-3">
+        <div className="flex items-center justify-between rounded-lg border border-border bg-white px-2.5 py-2 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-obsidian">
+            <Database className="h-3.5 w-3.5 text-teal" />
+            {data?.databaseMode === "cloudflare-d1-binding"
+              ? "Cloudflare D1"
+              : data?.databaseMode === "cloudflare-d1-http"
+                ? "D1 HTTP"
+                : "Local SQLite"}
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-brand">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal" />
+            LIVE
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/"
+            target="_blank"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-semibold text-obsidian hover:bg-canvas"
           >
-            <span>Sign out</span>
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
-        ) : null}
+            <span>Public site</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-muted" />
+          </Link>
+          {keyRequired ? (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={busyId === "logout"}
+              className="inline-flex items-center justify-center rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-semibold text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-canvas text-obsidian">
-      {/* Desktop Obsidian Sidebar */}
-      <aside className="hidden w-60 shrink-0 lg:block">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      {/* Desktop Left Navigation Rail */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-border lg:block">
+        {renderSidebar()}
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
+      {/* Mobile Drawer */}
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-64 shadow-2xl">{sidebarContent}</div>
-          <button
-            type="button"
-            aria-label="Dismiss navigation overlay"
-            className="flex-1 bg-obsidian/45 backdrop-blur-[1px]"
+          <div
+            className="fixed inset-0 bg-obsidian/50 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
           />
+          <div className="relative z-10 h-full w-64 border-r border-border shadow-xl">
+            {renderSidebar()}
+          </div>
         </div>
       ) : null}
 
-      {/* Main Operations Stage */}
+      {/* Main PostHog-Style Workbench Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Utility Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-md sm:px-7">
-          <div className="flex items-center gap-2 text-xs">
+        {/* Sticky Top Command Bar */}
+        <header className="sticky top-0 z-30 flex h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="rounded-lg border border-border bg-canvas p-1.5 text-obsidian lg:hidden cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-obsidian hover:bg-canvas lg:hidden cursor-pointer"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="font-medium text-muted">Admin</span>
-            <span className="text-border-strong">/</span>
-            <span className="font-bold text-obsidian">
-              {SECTION_META[section].label}
-            </span>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="hidden font-semibold text-muted sm:inline">
+                EVInstallConnect
+              </span>
+              <span className="hidden text-muted/50 sm:inline">/</span>
+              <span className="font-bold text-obsidian">
+                {SECTION_META[section].label}
+              </span>
+              {cityFilter !== "all" ? (
+                <>
+                  <span className="text-muted/50">/</span>
+                  <button
+                    type="button"
+                    onClick={() => setCityFilter("all")}
+                    className="inline-flex items-center gap-1 rounded bg-mint px-2 py-0.5 text-[11px] font-bold text-obsidian cursor-pointer"
+                  >
+                    {cityFilter} &times;
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="relative hidden sm:block">
+          <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
+            {/* Search input */}
+            <div className="relative hidden w-56 md:block lg:w-64">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
                 aria-hidden="true"
               />
               <input
                 ref={searchInputRef}
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search records..."
-                className="h-9 w-56 rounded-full border border-border-strong bg-canvas pl-8 pr-12 text-xs font-medium text-obsidian placeholder:font-normal placeholder:text-muted focus:border-obsidian focus:bg-white focus:outline-none"
+                placeholder="Search company, postcode... (⌘K)"
+                className="h-8 w-full rounded-lg border border-border bg-canvas pl-8 pr-3 text-xs text-obsidian outline-none placeholder:text-muted focus:border-obsidian focus:bg-white"
               />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear filter"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-obsidian cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
-                  ⌘K
-                </kbd>
-              )}
             </div>
+
+            {/* Global City Hub Selector */}
+            <select
+              aria-label="Filter by UK city hub"
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              className="h-8 max-w-[165px] rounded-lg border border-border bg-canvas px-2.5 text-xs font-semibold text-obsidian outline-none focus:border-obsidian focus:bg-white cursor-pointer"
+            >
+              <option value="all">All 25 UK Hubs</option>
+              {(data?.cities ?? []).map((c) => {
+                const count = cityCounts.get(c.name) ?? 0;
+                return (
+                  <option key={c.slug} value={c.name}>
+                    {c.name} ({count})
+                  </option>
+                );
+              })}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingInstaller(null);
+                setEditorOpen(true);
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-obsidian px-3 text-xs font-bold text-aqua transition-colors hover:bg-forest cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Add installer</span>
+            </button>
 
             <button
               type="button"
               onClick={() => void loadOverview()}
               disabled={loading}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-white px-3.5 text-xs font-bold text-obsidian transition-colors hover:border-obsidian hover:bg-canvas cursor-pointer disabled:opacity-50"
+              aria-label="Refresh data"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-obsidian hover:bg-canvas disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw
-                className={cn("h-3.5 w-3.5 text-teal", loading && "animate-spin")}
-                aria-hidden="true"
+                className={cn("h-3.5 w-3.5", loading && "animate-spin")}
               />
-              <span>Refresh</span>
             </button>
           </div>
         </header>
 
-        {/* Main Content Container */}
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-7">
-          {/* Page Heading */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold tracking-[-0.03em] text-obsidian sm:text-3xl">
-                {SECTION_META[section].label}
-              </h1>
-              <p className="mt-1 text-xs text-muted sm:text-sm">
-                {SECTION_META[section].subtitle}
-              </p>
+        {/* Alerts & Toast Bar */}
+        <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-4 py-5 pb-28 sm:px-6">
+          {error ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-800">
+              <span className="inline-flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                {error}
+              </span>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="text-red-700 hover:text-red-900 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
+          ) : null}
 
-            <div className="flex flex-wrap items-center gap-2">
-              {section === "quotes" ||
-              section === "registrations" ||
-              section === "contacts" ||
-              section === "verification" ? (
-                <a
-                  href={`/api/admin/export?type=${
-                    section === "verification" ? "installers" : section
-                  }`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-white px-3.5 py-1.5 text-xs font-bold text-obsidian hover:border-obsidian"
-                >
-                  <Download className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
-                  <span>Export CSV</span>
-                </a>
-              ) : null}
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-xs font-bold text-obsidian">
-                <Database className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
-                <span>
-                  {data?.databaseMode === "cloudflare-d1-binding"
-                    ? "Cloudflare D1 Binding"
-                    : data?.databaseMode === "cloudflare-d1-http"
-                      ? "Cloudflare D1 HTTP"
-                      : "SQLite · prisma/dev.db"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Toast & Error Alerts */}
           {toast ? (
-            <div className="mt-4 flex items-center justify-between rounded-2xl bg-mint px-4 py-2.5 text-xs font-bold text-obsidian">
-              <span>{toast}</span>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-obsidian/20 bg-obsidian px-4 py-2.5 text-xs font-semibold text-white shadow-md">
+              <span className="inline-flex items-center gap-2">
+                <Check className="h-4 w-4 text-aqua" />
+                {toast}
+              </span>
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="text-obsidian/70 hover:text-obsidian cursor-pointer"
-                aria-label="Dismiss notification"
+                className="text-white/70 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : null}
 
-          {error ? (
-            <div className="mt-4 rounded-2xl bg-red-100 px-4 py-2.5 text-xs font-bold text-red-900">
-              {error}
-            </div>
-          ) : null}
-
-          {data && data.counts.demoInstallers > 0 ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-blush/65 px-4 py-3 text-xs text-obsidian">
-              <div>
-                <span className="font-bold">
-                  {data.counts.demoInstallers} demonstration installer{" "}
-                  {data.counts.demoInstallers === 1 ? "profile" : "profiles"} in database
-                </span>
-                <span className="ml-2 text-obsidian/75">
-                  Purge sample listings before launching with live UK contractors.
-                </span>
-              </div>
-              <button
-                type="button"
-                disabled={busyId === "purge-demo"}
-                onClick={() => void purgeDemoListings()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-3.5 py-1.5 text-xs font-bold text-white hover:bg-forest cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5 text-aqua" aria-hidden="true" />
-                <span>
-                  {busyId === "purge-demo"
-                    ? "Purging..."
-                    : "Purge demo listings"}
-                </span>
-              </button>
-            </div>
-          ) : null}
-
-          {/* 5 Sculpted KPI Cards */}
-          {data ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {[
-                {
-                  label: "Installers",
-                  value: data.counts.installers,
-                  note: `${data.counts.cities} UK hubs`,
-                  target: "verification" as AdminSection,
-                  tone: "white",
-                },
-                {
-                  label: "Scheme verified",
-                  value: data.counts.verifiedInstallers,
-                  note: `${Math.round(
-                    (data.counts.verifiedInstallers /
-                      Math.max(1, data.counts.installers)) *
-                      100
-                  )}% audited`,
-                  target: "verification" as AdminSection,
-                  tone: "mint",
-                },
-                {
-                  label: "Quote enquiries",
-                  value: data.counts.quotes,
-                  note: "Max 3 pros/lead",
-                  target: "quotes" as AdminSection,
-                  tone: "white",
-                },
-                {
-                  label: "Registrations",
-                  value: data.counts.pendingRegistrations,
-                  note: "Pending review",
-                  target: "registrations" as AdminSection,
-                  tone: data.counts.pendingRegistrations > 0 ? "blush" : "white",
-                },
-                {
-                  label: "Profile claims",
-                  value: data.counts.pendingClaims,
-                  note: "Ownership queue",
-                  target: "claims" as AdminSection,
-                  tone: data.counts.pendingClaims > 0 ? "blush" : "white",
-                },
-              ].map((metric) => {
-                const isCurrentTab = section === metric.target;
-                return (
-                  <button
-                    key={metric.label}
-                    type="button"
-                    onClick={() => setSection(metric.target)}
-                    className={cn(
-                      "rounded-[20px] p-4 text-left transition-all cursor-pointer",
-                      metric.tone === "mint"
-                        ? "bg-mint text-obsidian"
-                        : metric.tone === "blush"
-                          ? "bg-blush text-obsidian"
-                          : "border border-border bg-white text-obsidian hover:border-obsidian/35",
-                      isCurrentTab && "ring-2 ring-obsidian"
-                    )}
-                  >
-                    <p className="text-[11px] font-bold opacity-70">
-                      {metric.label}
-                    </p>
-                    <p className="mt-1.5 font-[family-name:var(--font-display)] text-3xl font-bold tracking-[-0.03em] tabular-nums">
-                      {metric.value}
-                    </p>
-                    <p className="mt-0.5 text-[11px] font-medium opacity-65">
-                      {metric.note}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {/* Mobile Search */}
-          <div className="mt-4 sm:hidden">
+          {/* Mobile Search Bar */}
+          <div className="relative md:hidden">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search records..."
-              className="h-10 w-full rounded-full border border-border-strong bg-white px-4 text-xs font-medium text-obsidian focus:border-obsidian focus:outline-none"
+              placeholder="Search company, city, postcode..."
+              className="h-9 w-full rounded-lg border border-border bg-white pl-8 pr-3 text-xs text-obsidian outline-none focus:border-obsidian"
             />
           </div>
 
           {loading && !data ? (
-            <div className="mt-6 rounded-[24px] border border-border bg-white p-12 text-center text-xs font-semibold text-muted">
-              Loading SQLite / D1 records...
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="h-28 animate-pulse rounded-xl border border-border bg-white"
+                />
+              ))}
             </div>
           ) : null}
 
-          {/* SECTION 1: OVERVIEW */}
+          {/* ==================== 1. ANALYTICS & INSIGHTS VIEW ==================== */}
           {data && section === "overview" ? (
-            <div className="mt-6 grid gap-6 lg:grid-cols-12">
-              {/* Left (7 cols): Recent Quote Enquiries + 4-Tier Audit Health */}
-              <div className="space-y-6 lg:col-span-7">
-                {auditSummary ? (
-                  <div className="rounded-[24px] border border-border bg-white p-6">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <h2 className="text-sm font-bold text-obsidian">
-                          Four-part directory audit coverage
-                        </h2>
-                        <p className="text-xs text-muted">
-                          Independent trust checks across {auditSummary.total} UK
-                          listings
-                        </p>
-                      </div>
+            <AdminAnalyticsOverview
+              data={data}
+              selectedCity={cityFilter}
+              onSelectCity={(city) => {
+                setCityFilter(city);
+              }}
+              onNavigate={(target) => setSection(target)}
+              onFilterScheme={(scheme) => {
+                setRegSchemeFilter(scheme);
+                setRegStatusFilter("pending");
+                setSection("registrations");
+              }}
+            />
+          ) : null}
+
+          {/* ==================== 2. REGISTRATIONS QUEUE (WITH BULK OPS) ==================== */}
+          {data && section === "registrations" ? (
+            <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
+              {/* PostHog-style Filter Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas/60 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "pending", label: "Pending" },
+                      { id: "approved", label: "Approved" },
+                      { id: "rejected", label: "Rejected" },
+                      { id: "all", label: "All" },
+                    ] as const
+                  ).map((tab) => {
+                    const count =
+                      tab.id === "all"
+                        ? data.registrations.length
+                        : data.registrations.filter((r) => r.status === tab.id)
+                            .length;
+                    const active = regStatusFilter === tab.id;
+                    return (
                       <button
+                        key={tab.id}
                         type="button"
-                        onClick={() => setSection("verification")}
-                        className="rounded-full bg-canvas px-3 py-1.5 text-xs font-bold text-obsidian ring-1 ring-border hover:border-obsidian cursor-pointer"
+                        onClick={() => setRegStatusFilter(tab.id)}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                          active
+                            ? "border-obsidian bg-obsidian text-aqua"
+                            : "border-border bg-white text-obsidian hover:bg-canvas"
+                        )}
                       >
-                        Open matrix
+                        <span>{tab.label}</span>
+                        <span
+                          className={cn(
+                            "font-mono text-[10px] tabular-nums",
+                            active ? "text-mint" : "text-muted"
+                          )}
+                        >
+                          {count}
+                        </span>
                       </button>
-                    </div>
+                    );
+                  })}
+                </div>
 
-                    <div className="mt-5 space-y-3.5">
-                      {auditSummary.tiers.map((tier) => {
-                        const pct = Math.round(
-                          (tier.count / Math.max(1, auditSummary.total)) * 100
-                        );
-                        return (
-                          <div key={tier.num}>
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-obsidian">
-                                <span className="mr-2 font-mono text-[11px] font-bold text-teal">
-                                  {tier.num}
-                                </span>
-                                {tier.label}
-                              </span>
-                              <span className="font-bold text-obsidian tabular-nums">
-                                {tier.count}/{auditSummary.total} ({pct}%)
-                              </span>
-                            </div>
-                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-canvas">
-                              <div
-                                className="h-full rounded-full bg-teal transition-all duration-300"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between rounded-xl bg-blush px-3.5 py-2.5 text-xs font-semibold text-obsidian">
-                      <span>Active &ldquo;Sponsored&rdquo; placements</span>
-                      <span className="font-bold tabular-nums">
-                        {auditSummary.sponsored} (strictly separated from audit
-                        badges)
-                      </span>
-                    </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-muted">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <select
+                      aria-label="Filter by electrical scheme"
+                      value={regSchemeFilter}
+                      onChange={(e) => setRegSchemeFilter(e.target.value)}
+                      className="h-7 rounded-md border border-border bg-white px-2 text-xs font-semibold text-obsidian cursor-pointer"
+                    >
+                      <option value="all">All schemes</option>
+                      <option value="NICEIC">NICEIC</option>
+                      <option value="NAPIT">NAPIT</option>
+                      <option value="ECA">ECA</option>
+                      <option value="SELECT">SELECT</option>
+                      <option value="OTHER">Other / Andersen / EVCC</option>
+                      <option value="NONE">None</option>
+                    </select>
                   </div>
-                ) : null}
 
-                {/* Recent Quote Enquiries */}
-                <div className="overflow-hidden rounded-[24px] border border-border bg-white">
-                  <div className="flex items-center justify-between border-b border-border px-6 py-4">
-                    <h2 className="text-sm font-bold text-obsidian">
-                      Recent postcode quote enquiries
-                    </h2>
+                  <select
+                    aria-label="Filter by enrichment signal"
+                    value={regSignalFilter}
+                    onChange={(e) =>
+                      setRegSignalFilter(
+                        e.target.value as "all" | "email" | "website" | "ozev"
+                      )
+                    }
+                    className="h-7 rounded-md border border-border bg-white px-2 text-xs font-semibold text-obsidian cursor-pointer"
+                  >
+                    <option value="all">All records</option>
+                    <option value="email">Has email</option>
+                    <option value="website">Has website</option>
+                    <option value="ozev">OZEV mentioned</option>
+                  </select>
+
+                  <select
+                    aria-label="Rows per page"
+                    value={regPageSize}
+                    onChange={(e) => {
+                      setRegPageSize(Number(e.target.value));
+                      setRegPage(1);
+                    }}
+                    className="h-7 rounded-md border border-border bg-white px-2 font-mono text-xs font-semibold text-obsidian cursor-pointer"
+                  >
+                    <option value={25}>25 / page</option>
+                    <option value={50}>50 / page</option>
+                    <option value={100}>100 / page</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Select-All Matching Filter Banner */}
+              {allRegsOnPageSelected &&
+              filteredRegistrations.length > pagedRegistrations.length ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-mint/40 px-4 py-2 text-xs text-obsidian">
+                  <span>
+                    All <strong>{pagedRegistrations.length}</strong> contractors
+                    on this page are selected.
+                  </span>
+                  {selectedRegIds.size < filteredRegistrations.length ? (
                     <button
                       type="button"
-                      onClick={() => setSection("quotes")}
-                      className="text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand cursor-pointer"
+                      onClick={() =>
+                        setSelectedRegIds(
+                          new Set(filteredRegistrations.map((r) => r.id))
+                        )
+                      }
+                      className="font-bold underline decoration-obsidian underline-offset-2 cursor-pointer"
                     >
-                      View all
+                      Select all {filteredRegistrations.length} matching filter
                     </button>
-                  </div>
-
-                  {data.quotes.length === 0 ? (
-                    <div className="p-8 text-center">
-                      <p className="text-sm font-bold text-obsidian">
-                        No quote enquiries submitted yet
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        Test the postcode quote matcher to see persisted leads
-                        and installer match scores here.
-                      </p>
-                      <Link
-                        href="/request-a-quote"
-                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
-                      >
-                        <span>Test quote form</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
-                          <tr>
-                            <th className="px-5 py-2.5">Reference</th>
-                            <th className="px-4 py-2.5">Customer</th>
-                            <th className="px-4 py-2.5">Postcode</th>
-                            <th className="px-4 py-2.5">Matched</th>
-                            <th className="px-5 py-2.5">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {data.quotes.slice(0, 6).map((quote) => (
-                            <tr
-                              key={quote.id}
-                              className="transition-colors hover:bg-canvas/70"
-                            >
-                              <td className="px-5 py-3 font-mono text-[11px] text-muted">
-                                {quote.referenceId}
-                              </td>
-                              <td className="px-4 py-3 font-bold text-obsidian">
-                                {quote.fullName}
-                              </td>
-                              <td className="px-4 py-3 font-bold text-obsidian tabular-nums">
-                                {quote.postcode}
-                              </td>
-                              <td className="px-4 py-3 font-semibold text-muted tabular-nums">
-                                {quote.matches.length} pros
-                              </td>
-                              <td className="px-5 py-3">
-                                <StatusTag status={quote.status} />
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRegIds(new Set())}
+                      className="font-bold underline cursor-pointer"
+                    >
+                      Clear all {selectedRegIds.size} selected
+                    </button>
                   )}
                 </div>
-              </div>
+              ) : null}
 
-              {/* Right (5 cols): Action Queues + Quick Architecture Charter */}
-              <div className="space-y-6 lg:col-span-5">
-                <div className="overflow-hidden rounded-[24px] border border-border bg-white">
-                  <div className="border-b border-border px-6 py-4">
-                    <h2 className="text-sm font-bold text-obsidian">
-                      Operator review queues
-                    </h2>
-                  </div>
-                  <div className="divide-y divide-border">
-                    {[
-                      {
-                        title: "Contractor registrations",
-                        sub: `${data.counts.pendingRegistrations} pending approval`,
-                        action: "Review",
-                        target: "registrations" as AdminSection,
-                      },
-                      {
-                        title: "Profile ownership claims",
-                        sub: `${data.counts.pendingClaims} pending verification`,
-                        action: "Review",
-                        target: "claims" as AdminSection,
-                      },
-                      {
-                        title: "Four-part verification matrix",
-                        sub: `${data.counts.verifiedInstallers} of ${data.counts.installers} scheme-verified`,
-                        action: "Audit",
-                        target: "verification" as AdminSection,
-                      },
-                    ].map((qItem) => (
-                      <div
-                        key={qItem.title}
-                        className="flex items-center justify-between px-6 py-4"
-                      >
-                        <div>
-                          <p className="text-xs font-bold text-obsidian">
-                            {qItem.title}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-muted">
-                            {qItem.sub}
-                          </p>
-                        </div>
+              {/* Dense Analytical Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-canvas/80 text-[11px] font-bold uppercase tracking-wider text-muted">
+                      <th className="w-10 px-3 py-2.5">
                         <button
                           type="button"
-                          onClick={() => setSection(qItem.target)}
-                          className="rounded-full border border-border-strong bg-white px-3.5 py-1.5 text-xs font-bold text-obsidian transition-colors hover:border-obsidian hover:bg-canvas cursor-pointer"
+                          onClick={() =>
+                            togglePageSelection(
+                              setSelectedRegIds,
+                              pagedRegistrations,
+                              allRegsOnPageSelected
+                            )
+                          }
+                          aria-label="Select all on page"
+                          className="inline-flex items-center justify-center text-obsidian cursor-pointer"
                         >
-                          {qItem.action}
+                          {allRegsOnPageSelected ? (
+                            <CheckSquare className="h-4 w-4 text-teal" />
+                          ) : (
+                            <Square className="h-4 w-4 text-muted" />
+                          )}
                         </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                      </th>
+                      <th className="px-3 py-2.5">Company &amp; Ref</th>
+                      <th className="px-3 py-2.5">City &amp; Postcodes</th>
+                      <th className="px-3 py-2.5">Scheme</th>
+                      <th className="px-3 py-2.5">Contact Signals</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/80">
+                    {pagedRegistrations.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          className="px-4 py-12 text-center text-sm text-muted"
+                        >
+                          No contractor registrations match the current filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      pagedRegistrations.map((reg: AdminRegistration) => {
+                        const checked = selectedRegIds.has(reg.id);
+                        const expanded = expandedRegId === reg.id;
+                        return (
+                          <React.Fragment key={reg.id}>
+                            <tr
+                              className={cn(
+                                "transition-colors",
+                                checked ? "bg-mint/25" : "hover:bg-canvas/70"
+                              )}
+                            >
+                              <td className="px-3 py-2.5 align-top">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleSetItem(setSelectedRegIds, reg.id)
+                                  }
+                                  aria-label={`Select ${reg.companyName}`}
+                                  className="mt-0.5 inline-flex text-obsidian cursor-pointer"
+                                >
+                                  {checked ? (
+                                    <CheckSquare className="h-4 w-4 text-teal" />
+                                  ) : (
+                                    <Square className="h-4 w-4 text-muted/70" />
+                                  )}
+                                </button>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="flex items-start gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedRegId(expanded ? null : reg.id)
+                                    }
+                                    className="mt-0.5 text-muted hover:text-obsidian cursor-pointer"
+                                    aria-label="Toggle details"
+                                  >
+                                    {expanded ? (
+                                      <ChevronDown className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <ChevronRight className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-obsidian">
+                                      {reg.companyName}
+                                    </p>
+                                    <p className="mt-0.5 font-mono text-[10px] text-muted">
+                                      {reg.referenceId} &middot;{" "}
+                                      {reg.segments === "both"
+                                        ? "Home + Commercial"
+                                        : reg.segments}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <p className="font-semibold text-obsidian">
+                                  {reg.city}
+                                </p>
+                                <p className="mt-0.5 font-mono text-[10px] text-muted">
+                                  {reg.postcodeAreas}
+                                </p>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-bold text-obsidian ring-1 ring-border">
+                                    {reg.schemeMembership}
+                                  </span>
+                                  {reg.ozevAuthorised === "yes" ? (
+                                    <span className="rounded bg-mint px-1.5 py-0.5 font-mono text-[10px] font-bold text-obsidian">
+                                      OZEV
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {reg.schemeRegistrationNumber ? (
+                                  <p className="mt-1 font-mono text-[10px] text-muted">
+                                    {reg.schemeRegistrationNumber}
+                                  </p>
+                                ) : null}
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <div className="space-y-0.5 text-[11px]">
+                                  {reg.phone ? (
+                                    <p className="flex items-center gap-1 font-mono text-obsidian">
+                                      <Phone className="h-3 w-3 text-teal" />
+                                      {reg.phone}
+                                    </p>
+                                  ) : null}
+                                  {reg.email ? (
+                                    <p className="flex items-center gap-1 text-obsidian">
+                                      <Mail className="h-3 w-3 text-brand" />
+                                      <span className="max-w-[190px] truncate">
+                                        {reg.email}
+                                      </span>
+                                    </p>
+                                  ) : (
+                                    <span className="text-[10px] text-muted">
+                                      No public email
+                                    </span>
+                                  )}
+                                  {reg.websiteUrl ? (
+                                    <a
+                                      href={reg.websiteUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand hover:underline"
+                                    >
+                                      <Globe className="h-3 w-3" />
+                                      Website
+                                      <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 align-top">
+                                <StatusTag status={reg.status} />
+                                {reg.approvedInstallerSlug ? (
+                                  <Link
+                                    href={`/installers/${reg.approvedInstallerSlug}`}
+                                    target="_blank"
+                                    className="mt-1 block text-[10px] font-semibold text-brand hover:underline"
+                                  >
+                                    View live &rarr;
+                                  </Link>
+                                ) : null}
+                              </td>
+                              <td className="px-3 py-2.5 align-top text-right">
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  {reg.status !== "approved" ? (
+                                    <button
+                                      type="button"
+                                      disabled={busyId === reg.id}
+                                      onClick={() =>
+                                        void reviewRegistration(
+                                          reg.id,
+                                          "approved"
+                                        )
+                                      }
+                                      className="rounded-md bg-obsidian px-2.5 py-1 text-[11px] font-bold text-aqua hover:bg-forest disabled:opacity-45 cursor-pointer"
+                                    >
+                                      Approve
+                                    </button>
+                                  ) : null}
+                                  {reg.status !== "rejected" ? (
+                                    <button
+                                      type="button"
+                                      disabled={busyId === reg.id}
+                                      onClick={() =>
+                                        void reviewRegistration(
+                                          reg.id,
+                                          "rejected"
+                                        )
+                                      }
+                                      className="rounded-md border border-border bg-white px-2 py-1 text-[11px] font-semibold text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-45 cursor-pointer"
+                                    >
+                                      Reject
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
 
-                <div className="rounded-[24px] bg-obsidian p-6 text-white">
-                  <span className="rounded-full bg-aqua/15 px-2.5 py-1 text-[11px] font-bold text-aqua">
-                    Platform integrity rule
+                            {expanded ? (
+                              <tr className="bg-canvas/90">
+                                <td colSpan={7} className="px-6 py-3.5">
+                                  <div className="grid gap-3 md:grid-cols-12">
+                                    <div className="md:col-span-7">
+                                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                                        Source &amp; Enrichment Audit Notes
+                                      </p>
+                                      <p className="mt-1 text-xs leading-relaxed text-obsidian/85">
+                                        {reg.reviewNotes || "No notes logged."}
+                                      </p>
+                                      <p className="mt-1.5 font-mono text-[10px] text-muted">
+                                        Submitted contact: {reg.contactName} &middot; Logged{" "}
+                                        {formatShortDate(reg.createdAt)}
+                                      </p>
+                                    </div>
+                                    <div className="md:col-span-5">
+                                      <label className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+                                        Update review note
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={
+                                          reviewNotesMap[reg.id] ??
+                                          reg.reviewNotes ??
+                                          ""
+                                        }
+                                        onChange={(e) =>
+                                          setReviewNotesMap((prev) => ({
+                                            ...prev,
+                                            [reg.id]: e.target.value,
+                                          }))
+                                        }
+                                        className="mt-1 h-8 w-full rounded-md border border-border bg-white px-2.5 text-xs text-obsidian outline-none focus:border-obsidian"
+                                      />
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-canvas/60 px-4 py-2.5 text-xs">
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  Showing{" "}
+                  {filteredRegistrations.length === 0
+                    ? 0
+                    : (regPage - 1) * regPageSize + 1}
+                  &ndash;
+                  {Math.min(regPage * regPageSize, filteredRegistrations.length)}{" "}
+                  of {filteredRegistrations.length} registrations
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={regPage <= 1}
+                    onClick={() => setRegPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2 font-semibold text-obsidian disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  <span className="px-2 font-mono text-[11px] font-bold tabular-nums">
+                    {regPage} / {regTotalPages}
                   </span>
-                  <h3 className="mt-3 text-base font-bold text-white">
-                    Strict ad &amp; verification separation
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-white/75">
-                    Toggling &ldquo;Sponsored&rdquo; on any contractor never
-                    grants a NICEIC, NAPIT, SELECT, or OZEV verification badge,
-                    and quote enquiries remain strictly capped at 3 postcode
-                    matches.
-                  </p>
+                  <button
+                    type="button"
+                    disabled={regPage >= regTotalPages}
+                    onClick={() =>
+                      setRegPage((p) => Math.min(regTotalPages, p + 1))
+                    }
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2 font-semibold text-obsidian disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
-            </div>
+            </section>
           ) : null}
 
-          {/* SECTION 2: QUOTE ENQUIRIES */}
-          {data && section === "quotes" ? (
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
-              {filteredQuotes.length === 0 ? (
-                <div className="p-12 text-center">
-                  <p className="text-sm font-bold text-obsidian">
-                    No matching quote enquiries
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Submit a test quote enquiry or clear your search filter.
-                  </p>
-                  <Link
-                    href="/request-a-quote"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
-                  >
-                    <span>Open quote form</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
+          {/* ==================== 3. DIRECTORY & VERIFICATION MATRIX (WITH BULK OPS) ==================== */}
+          {data && section === "verification" ? (
+            <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas/60 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "live", label: "Live" },
+                      { id: "needs_review", label: "Needs Audit" },
+                      { id: "verified", label: "Scheme Verified" },
+                      { id: "sponsored", label: "Sponsored" },
+                      { id: "demo", label: "Demo" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setAuditFilter(tab.id)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                        auditFilter === tab.id
+                          ? "border-obsidian bg-obsidian text-aqua"
+                          : "border-border bg-white text-obsidian hover:bg-canvas"
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
+
+                <div className="flex items-center gap-2">
+                  {data.counts.demoInstallers > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => void purgeDemoRecords()}
+                      disabled={busyId === "purge-demo"}
+                      className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                    >
+                      Purge {data.counts.demoInstallers} demo
+                    </button>
+                  ) : null}
+                  <select
+                    aria-label="Installers per page"
+                    value={instPageSize}
+                    onChange={(e) => {
+                      setInstPageSize(Number(e.target.value));
+                      setInstPage(1);
+                    }}
+                    className="h-7 rounded-md border border-border bg-white px-2 font-mono text-xs font-semibold text-obsidian cursor-pointer"
+                  >
+                    <option value={25}>25 / page</option>
+                    <option value={50}>50 / page</option>
+                    <option value={100}>100 / page</option>
+                  </select>
+                </div>
+              </div>
+
+              {allInstOnPageSelected &&
+              filteredInstallers.length > pagedInstallers.length ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-mint/40 px-4 py-2 text-xs text-obsidian">
+                  <span>
+                    All <strong>{pagedInstallers.length}</strong> installers on
+                    this page are selected.
+                  </span>
+                  {selectedInstIds.size < filteredInstallers.length ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedInstIds(
+                          new Set(filteredInstallers.map((i) => i.id))
+                        )
+                      }
+                      className="font-bold underline cursor-pointer"
+                    >
+                      Select all {filteredInstallers.length} matching filter
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInstIds(new Set())}
+                      className="font-bold underline cursor-pointer"
+                    >
+                      Clear selection
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-canvas/80 text-[11px] font-bold uppercase tracking-wider text-muted">
+                      <th className="w-10 px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            togglePageSelection(
+                              setSelectedInstIds,
+                              pagedInstallers,
+                              allInstOnPageSelected
+                            )
+                          }
+                          aria-label="Select all installers on page"
+                          className="inline-flex text-obsidian cursor-pointer"
+                        >
+                          {allInstOnPageSelected ? (
+                            <CheckSquare className="h-4 w-4 text-teal" />
+                          ) : (
+                            <Square className="h-4 w-4 text-muted" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="px-3 py-2.5">Installer &amp; Hub</th>
+                      <th className="px-2 py-2.5 text-center">Audit</th>
+                      <th className="px-2 py-2.5 text-center">Claimed</th>
+                      <th className="px-2 py-2.5 text-center">Reg Check</th>
+                      <th className="px-2 py-2.5 text-center">Scheme</th>
+                      <th className="px-2 py-2.5 text-center">Contact</th>
+                      <th className="px-2 py-2.5 text-center">Sponsored</th>
+                      <th className="px-3 py-2.5 text-right">Edit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/80">
+                    {pagedInstallers.length === 0 ? (
                       <tr>
-                        <th className="w-8 px-4 py-3" />
-                        <th className="px-3 py-3">Reference</th>
-                        <th className="px-3 py-3">Customer</th>
-                        <th className="px-3 py-3">Postcode</th>
-                        <th className="px-3 py-3">Installation</th>
-                        <th className="px-3 py-3">Matched</th>
-                        <th className="px-3 py-3">Submitted</th>
-                        <th className="px-4 py-3">Status</th>
+                        <td
+                          colSpan={9}
+                          className="px-4 py-12 text-center text-sm text-muted"
+                        >
+                          No published installers match yet. Approve contractors
+                          from the Registrations Queue or click &ldquo;Add
+                          installer&rdquo;.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredQuotes.map((quote) => {
+                    ) : (
+                      pagedInstallers.map((inst) => {
+                        const checked = selectedInstIds.has(inst.id);
+                        const score = countAuditScore(inst);
+                        return (
+                          <tr
+                            key={inst.id}
+                            className={cn(
+                              "transition-colors",
+                              checked ? "bg-mint/25" : "hover:bg-canvas/70"
+                            )}
+                          >
+                            <td className="px-3 py-2.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleSetItem(setSelectedInstIds, inst.id)
+                                }
+                                aria-label={`Select ${inst.name}`}
+                                className="inline-flex text-obsidian cursor-pointer"
+                              >
+                                {checked ? (
+                                  <CheckSquare className="h-4 w-4 text-teal" />
+                                ) : (
+                                  <Square className="h-4 w-4 text-muted/70" />
+                                )}
+                              </button>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-2">
+                                <Link
+                                  href={`/installers/${inst.slug}`}
+                                  target="_blank"
+                                  className="font-bold text-obsidian hover:text-brand hover:underline"
+                                >
+                                  {inst.name}
+                                </Link>
+                                {inst.isDemoRecord ? (
+                                  <span className="rounded bg-blush px-1.5 py-0.5 font-mono text-[10px] font-bold text-obsidian">
+                                    DEMO
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-muted">
+                                {inst.cityName} &middot;{" "}
+                                {inst.certifications
+                                  .map((c) => c.code)
+                                  .join(", ") || "No scheme listed"}
+                              </p>
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <span
+                                className={cn(
+                                  "inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                                  score === 4
+                                    ? "bg-obsidian text-aqua"
+                                    : score >= 2
+                                      ? "bg-mint text-obsidian"
+                                      : "bg-blush text-obsidian"
+                                )}
+                              >
+                                {score}/4
+                              </span>
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <TactileSwitch
+                                checked={inst.companyClaimed}
+                                disabled={busyId === `${inst.id}:companyClaimed`}
+                                label={`Toggle claimed for ${inst.name}`}
+                                onToggle={() =>
+                                  void toggleVerificationFlag(
+                                    inst.id,
+                                    "companyClaimed",
+                                    !inst.companyClaimed
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <TactileSwitch
+                                checked={inst.companyRegistrationChecked}
+                                disabled={
+                                  busyId ===
+                                  `${inst.id}:companyRegistrationChecked`
+                                }
+                                label={`Toggle registration checked for ${inst.name}`}
+                                onToggle={() =>
+                                  void toggleVerificationFlag(
+                                    inst.id,
+                                    "companyRegistrationChecked",
+                                    !inst.companyRegistrationChecked
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <TactileSwitch
+                                checked={inst.certificationIndependentlyVerified}
+                                disabled={
+                                  busyId ===
+                                  `${inst.id}:certificationIndependentlyVerified`
+                                }
+                                label={`Toggle scheme verified for ${inst.name}`}
+                                onToggle={() =>
+                                  void toggleVerificationFlag(
+                                    inst.id,
+                                    "certificationIndependentlyVerified",
+                                    !inst.certificationIndependentlyVerified
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <TactileSwitch
+                                checked={inst.contactDetailsConfirmed}
+                                disabled={
+                                  busyId ===
+                                  `${inst.id}:contactDetailsConfirmed`
+                                }
+                                label={`Toggle contact confirmed for ${inst.name}`}
+                                onToggle={() =>
+                                  void toggleVerificationFlag(
+                                    inst.id,
+                                    "contactDetailsConfirmed",
+                                    !inst.contactDetailsConfirmed
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-2 py-2.5 text-center">
+                              <TactileSwitch
+                                checked={inst.isSponsored}
+                                accent="obsidian"
+                                disabled={busyId === `${inst.id}:isSponsored`}
+                                label={`Toggle sponsored for ${inst.name}`}
+                                onToggle={() =>
+                                  void toggleVerificationFlag(
+                                    inst.id,
+                                    "isSponsored",
+                                    !inst.isSponsored
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(inst)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white text-obsidian hover:bg-canvas cursor-pointer"
+                                  title="Edit installer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void deleteInstaller(inst.id, inst.name)
+                                  }
+                                  disabled={busyId === `del:${inst.id}`}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                                  title="Delete installer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-canvas/60 px-4 py-2.5 text-xs">
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  {filteredInstallers.length} installers matching
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={instPage <= 1}
+                    onClick={() => setInstPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2 font-semibold text-obsidian disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </button>
+                  <span className="px-2 font-mono text-[11px] font-bold tabular-nums">
+                    {instPage} / {instTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={instPage >= instTotalPages}
+                    onClick={() =>
+                      setInstPage((p) => Math.min(instTotalPages, p + 1))
+                    }
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-white px-2 font-semibold text-obsidian disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {/* ==================== 4. QUOTE ENQUIRIES (WITH BULK OPS) ==================== */}
+          {data && section === "quotes" ? (
+            <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-canvas/60 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["all", "new", "matched", "contacted", "closed"] as const).map(
+                    (st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setQuoteStatusFilter(st)}
+                        className={cn(
+                          "rounded-md border px-2.5 py-1 text-xs font-bold capitalize cursor-pointer",
+                          quoteStatusFilter === st
+                            ? "border-obsidian bg-obsidian text-aqua"
+                            : "border-border bg-white text-obsidian hover:bg-canvas"
+                        )}
+                      >
+                        {st}
+                      </button>
+                    )
+                  )}
+                </div>
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  {filteredQuotes.length} quotes
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-canvas/80 text-[11px] font-bold uppercase tracking-wider text-muted">
+                      <th className="w-10 px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            togglePageSelection(
+                              setSelectedQuoteIds,
+                              filteredQuotes,
+                              allQuotesSelected
+                            )
+                          }
+                          aria-label="Select all quotes"
+                          className="inline-flex text-obsidian cursor-pointer"
+                        >
+                          {allQuotesSelected ? (
+                            <CheckSquare className="h-4 w-4 text-teal" />
+                          ) : (
+                            <Square className="h-4 w-4 text-muted" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="px-3 py-2.5">Reference &amp; Customer</th>
+                      <th className="px-3 py-2.5">Postcode</th>
+                      <th className="px-3 py-2.5">Project</th>
+                      <th className="px-3 py-2.5">Matched Pros</th>
+                      <th className="px-3 py-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/80">
+                    {filteredQuotes.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-4 py-12 text-center text-sm text-muted"
+                        >
+                          No quote enquiries match this filter yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredQuotes.map((quote) => {
+                        const checked = selectedQuoteIds.has(quote.id);
                         const expanded = expandedQuoteId === quote.id;
                         return (
                           <React.Fragment key={quote.id}>
-                            <tr className="transition-colors hover:bg-canvas/70">
-                              <td className="px-4 py-3">
+                            <tr
+                              className={cn(
+                                checked ? "bg-mint/25" : "hover:bg-canvas/70"
+                              )}
+                            >
+                              <td className="px-3 py-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleSetItem(setSelectedQuoteIds, quote.id)
+                                  }
+                                  className="inline-flex text-obsidian cursor-pointer"
+                                >
+                                  {checked ? (
+                                    <CheckSquare className="h-4 w-4 text-teal" />
+                                  ) : (
+                                    <Square className="h-4 w-4 text-muted/70" />
+                                  )}
+                                </button>
+                              </td>
+                              <td className="px-3 py-2.5">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1659,44 +2243,39 @@ export function AdminDashboard({
                                       expanded ? null : quote.id
                                     )
                                   }
-                                  className="rounded-full p-1 text-muted hover:bg-mint/50 hover:text-obsidian cursor-pointer"
-                                  aria-label={
-                                    expanded
-                                      ? "Collapse quote details"
-                                      : "Expand quote details"
-                                  }
+                                  className="flex items-center gap-1.5 text-left font-bold text-obsidian hover:text-brand cursor-pointer"
                                 >
                                   {expanded ? (
-                                    <ChevronDown className="h-3.5 w-3.5" />
+                                    <ChevronDown className="h-3.5 w-3.5 text-muted" />
                                   ) : (
-                                    <ChevronRight className="h-3.5 w-3.5" />
+                                    <ChevronRight className="h-3.5 w-3.5 text-muted" />
                                   )}
-                                </button>
-                              </td>
-                              <td className="px-3 py-3 font-mono text-[11px] text-muted">
-                                {quote.referenceId}
-                              </td>
-                              <td className="px-3 py-3">
-                                <p className="font-bold text-obsidian">
                                   {quote.fullName}
-                                </p>
-                                <p className="text-[11px] text-muted">
-                                  {quote.email}
+                                </button>
+                                <p className="mt-0.5 pl-5 font-mono text-[10px] text-muted">
+                                  {quote.referenceId} &middot;{" "}
+                                  {formatShortDate(quote.createdAt)}
                                 </p>
                               </td>
-                              <td className="px-3 py-3 font-bold text-obsidian tabular-nums">
+                              <td className="px-3 py-2.5 font-mono font-bold text-obsidian">
                                 {quote.postcode}
                               </td>
-                              <td className="px-3 py-3 font-medium text-ink">
-                                {quote.installationType}
+                              <td className="px-3 py-2.5">
+                                <p className="font-semibold capitalize text-obsidian">
+                                  {quote.installationType} &middot;{" "}
+                                  {quote.propertyType}
+                                </p>
+                                <p className="text-[11px] text-muted">
+                                  Brand: {quote.preferredBrand} &middot;{" "}
+                                  {quote.timeframe}
+                                </p>
                               </td>
-                              <td className="px-3 py-3 font-bold text-obsidian tabular-nums">
-                                {quote.matches.length}
+                              <td className="px-3 py-2.5">
+                                <span className="rounded bg-canvas px-2 py-0.5 font-mono text-[11px] font-bold text-obsidian ring-1 ring-border">
+                                  {quote.matches.length} matched
+                                </span>
                               </td>
-                              <td className="px-3 py-3 text-muted tabular-nums">
-                                {formatShortDate(quote.createdAt)}
-                              </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3 py-2.5">
                                 <select
                                   aria-label={`Status for ${quote.referenceId}`}
                                   value={quote.status}
@@ -1707,707 +2286,413 @@ export function AdminDashboard({
                                       e.target.value
                                     )
                                   }
-                                  className="rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian focus:border-obsidian focus:outline-none cursor-pointer"
+                                  className="h-7 rounded-md border border-border bg-white px-2 text-xs font-bold capitalize text-obsidian cursor-pointer"
                                 >
-                                  <option value="new">New</option>
-                                  <option value="matched">Matched</option>
-                                  <option value="contacted">Contacted</option>
-                                  <option value="closed">Closed</option>
+                                  <option value="new">new</option>
+                                  <option value="matched">matched</option>
+                                  <option value="contacted">contacted</option>
+                                  <option value="closed">closed</option>
                                 </select>
                               </td>
                             </tr>
                             {expanded ? (
-                              <tr className="bg-canvas/75">
-                                <td colSpan={8} className="px-6 py-4">
-                                  <div className="grid gap-4 text-xs sm:grid-cols-4">
+                              <tr className="bg-canvas/90">
+                                <td colSpan={6} className="px-6 py-3.5">
+                                  <div className="grid gap-4 md:grid-cols-2">
                                     <div>
-                                      <p className="text-[11px] font-semibold text-muted">
-                                        Phone
+                                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                                        Contact &amp; Project Notes
                                       </p>
-                                      <p className="mt-0.5 font-bold text-obsidian">
-                                        {quote.phone}
+                                      <p className="mt-1 text-xs text-obsidian">
+                                        {quote.email} &middot; {quote.phone}
                                       </p>
+                                      <p className="mt-1 text-xs text-muted">
+                                        Parking: {quote.parkingSituation}
+                                      </p>
+                                      {quote.projectNotes ? (
+                                        <p className="mt-1.5 rounded border border-border bg-white p-2 text-xs text-obsidian">
+                                          {quote.projectNotes}
+                                        </p>
+                                      ) : null}
                                     </div>
                                     <div>
-                                      <p className="text-[11px] font-semibold text-muted">
-                                        Property &amp; parking
+                                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                                        Matched Installers
                                       </p>
-                                      <p className="mt-0.5 font-bold text-obsidian">
-                                        {quote.propertyType} &middot;{" "}
-                                        {quote.parkingSituation}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-[11px] font-semibold text-muted">
-                                        Preferred charger
-                                      </p>
-                                      <p className="mt-0.5 font-bold text-obsidian">
-                                        {quote.preferredBrand}
-                                      </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-[11px] font-semibold text-muted">
-                                        Timeframe
-                                      </p>
-                                      <p className="mt-0.5 font-bold text-obsidian">
-                                        {quote.timeframe}
-                                      </p>
+                                      {quote.matches.length === 0 ? (
+                                        <p className="mt-1 text-xs text-muted">
+                                          No automatic matches yet.
+                                        </p>
+                                      ) : (
+                                        <ul className="mt-1 space-y-1">
+                                          {quote.matches.map((m) => (
+                                            <li
+                                              key={m.id}
+                                              className="flex items-center justify-between rounded border border-border bg-white px-2.5 py-1 text-xs"
+                                            >
+                                              <span className="font-semibold text-obsidian">
+                                                {m.installer.name} (
+                                                {m.installer.cityName})
+                                              </span>
+                                              <span className="font-mono text-[10px] font-bold text-brand">
+                                                Score {m.matchScore}
+                                              </span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      )}
                                     </div>
                                   </div>
-                                  {quote.projectNotes ? (
-                                    <p className="mt-3 border-t border-border pt-3 text-xs text-ink">
-                                      <span className="font-bold text-obsidian">
-                                        Notes:{" "}
-                                      </span>
-                                      {quote.projectNotes}
-                                    </p>
-                                  ) : null}
-                                  {quote.matches.length > 0 ? (
-                                    <div className="mt-3 border-t border-border pt-3">
-                                      <p className="text-[11px] font-bold text-muted">
-                                        Matched local contractors (max 3)
-                                      </p>
-                                      <div className="mt-2 flex flex-wrap gap-2">
-                                        {quote.matches.map((m) => (
-                                          <Link
-                                            key={m.id}
-                                            href={`/installers/${m.installer.slug}`}
-                                            className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian hover:border-obsidian"
-                                          >
-                                            <span>
-                                              {m.installer.name.replace(
-                                                " (Demo Listing)",
-                                                ""
-                                              )}
-                                            </span>
-                                            <span className="rounded-full bg-mint px-2 py-0.5 font-mono text-[10px] font-bold text-obsidian">
-                                              score {m.matchScore}
-                                            </span>
-                                          </Link>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  ) : null}
                                 </td>
                               </tr>
                             ) : null}
                           </React.Fragment>
                         );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           ) : null}
 
-          {/* SECTION 3: REGISTRATIONS */}
-          {data && section === "registrations" ? (
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
-              {filteredRegistrations.length === 0 ? (
-                <div className="p-12 text-center">
-                  <p className="text-sm font-bold text-obsidian">
-                    No contractor applications yet
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Submitted applications can be approved here to publish live
-                    listings into the UK directory.
-                  </p>
-                  <Link
-                    href="/for-installers#register"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
-                  >
-                    <span>Open registration form</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
-                      <tr>
-                        <th className="px-5 py-3">Company</th>
-                        <th className="px-4 py-3">Location</th>
-                        <th className="px-4 py-3">Electrical scheme</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-5 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredRegistrations.map((reg) => (
-                        <tr
-                          key={reg.id}
-                          className="transition-colors hover:bg-canvas/70"
-                        >
-                          <td className="px-5 py-3.5">
-                            <p className="font-bold text-obsidian">
-                              {reg.companyName}
-                            </p>
-                            <p className="text-[11px] text-muted">
-                              {reg.contactName} &middot; {reg.email}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <p className="font-bold text-obsidian">
-                              {reg.city}
-                            </p>
-                            <p className="text-[11px] text-muted tabular-nums">
-                              {reg.postcodeAreas}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <p className="font-bold text-obsidian">
-                              {reg.schemeMembership}
-                              {reg.schemeRegistrationNumber
-                                ? ` #${reg.schemeRegistrationNumber}`
-                                : ""}
-                            </p>
-                            <p className="text-[11px] text-muted">
-                              OZEV: {reg.ozevAuthorised} &middot; {reg.segments}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <StatusTag status={reg.status} />
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                              {reg.approvedInstallerSlug ? (
-                                <Link
-                                  href={`/installers/${reg.approvedInstallerSlug}`}
-                                  className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-obsidian hover:border-obsidian"
-                                >
-                                  <span>Open listing</span>
-                                  <ArrowUpRight className="h-3 w-3" />
-                                </Link>
-                              ) : null}
-                              {reg.status === "pending" ? (
-                                <>
-                                  <input
-                                    type="text"
-                                    value={reviewNotesMap[reg.id] ?? ""}
-                                    onChange={(e) =>
-                                      setReviewNotesMap((prev) => ({
-                                        ...prev,
-                                        [reg.id]: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="Optional review note..."
-                                    aria-label={`Review note for ${reg.companyName}`}
-                                    className="h-8 w-40 rounded-full border border-border-strong bg-canvas px-3 text-[11px] text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={busyId === reg.id}
-                                    onClick={() =>
-                                      void reviewRegistration(
-                                        reg.id,
-                                        "approved"
-                                      )
-                                    }
-                                    className="rounded-full bg-teal px-3.5 py-1.5 text-xs font-bold text-obsidian hover:bg-aqua cursor-pointer disabled:opacity-50"
-                                  >
-                                    Approve &amp; publish
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busyId === reg.id}
-                                    onClick={() =>
-                                      void reviewRegistration(
-                                        reg.id,
-                                        "rejected"
-                                      )
-                                    }
-                                    className="rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-50"
-                                  >
-                                    Reject
-                                  </button>
-                                </>
-                              ) : reg.reviewNotes ? (
-                                <span className="max-w-[180px] truncate text-[11px] text-muted" title={reg.reviewNotes}>
-                                  {reg.reviewNotes}
-                                </span>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {/* SECTION 4: PROFILE CLAIMS */}
+          {/* ==================== 5. OWNERSHIP CLAIMS ==================== */}
           {data && section === "claims" ? (
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
-              {filteredClaims.length === 0 ? (
-                <div className="p-12 text-center">
-                  <p className="text-sm font-bold text-obsidian">
-                    No ownership claims submitted yet
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Ownership verification requests from UK contractors appear
-                    here for review.
-                  </p>
-                  <Link
-                    href="/for-installers#claim"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
-                  >
-                    <span>Open claim form</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
-                      <tr>
-                        <th className="px-5 py-3">Target listing</th>
-                        <th className="px-4 py-3">Claimant</th>
-                        <th className="px-4 py-3">Verification note</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-5 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredClaims.map((claim) => (
-                        <tr
-                          key={claim.id}
-                          className="transition-colors hover:bg-canvas/70"
-                        >
-                          <td className="px-5 py-3.5">
-                            {claim.installer ? (
-                              <Link
-                                href={`/installers/${claim.installer.slug}`}
-                                className="font-bold text-obsidian hover:text-brand"
-                              >
-                                {claim.installer.name.replace(
-                                  " (Demo Listing)",
-                                  ""
-                                )}
-                              </Link>
-                            ) : (
-                              <span className="font-mono text-obsidian">
-                                {claim.installerSlug}
-                              </span>
-                            )}
-                            <p className="font-mono text-[11px] text-muted">
-                              {claim.referenceId}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <p className="font-bold text-obsidian">
-                              {claim.claimantName} ({claim.roleInCompany})
-                            </p>
-                            <p className="text-[11px] text-muted">
-                              {claim.businessEmail}
-                            </p>
-                          </td>
-                          <td className="max-w-xs px-4 py-3.5 text-ink/85">
-                            {claim.verificationNote}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <StatusTag status={claim.status} />
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            {claim.status === "pending" ? (
-                              <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                                <input
-                                  type="text"
-                                  value={reviewNotesMap[claim.id] ?? ""}
-                                  onChange={(e) =>
-                                    setReviewNotesMap((prev) => ({
-                                      ...prev,
-                                      [claim.id]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Optional review note..."
-                                  aria-label={`Review note for ${claim.referenceId}`}
-                                  className="h-8 w-40 rounded-full border border-border-strong bg-canvas px-3 text-[11px] text-obsidian focus:border-obsidian focus:bg-white focus:outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={busyId === claim.id}
-                                  onClick={() =>
-                                    void reviewClaim(claim.id, "approved")
-                                  }
-                                  className="rounded-full bg-teal px-3.5 py-1.5 text-xs font-bold text-obsidian hover:bg-aqua cursor-pointer disabled:opacity-50"
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busyId === claim.id}
-                                  onClick={() =>
-                                    void reviewClaim(claim.id, "rejected")
-                                  }
-                                  className="rounded-full border border-border-strong bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-50"
-                                >
-                                  Reject
-                                </button>
-                              </div>
-                            ) : (
-                              <span
-                                className="text-[11px] font-medium text-muted"
-                                title={claim.reviewNotes ?? undefined}
-                              >
-                                {claim.reviewNotes ? claim.reviewNotes : "Reviewed"}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {/* SECTION 4B: CONTACT INBOX */}
-          {data && section === "contacts" ? (
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-border bg-white">
-              {filteredContacts.length === 0 ? (
-                <div className="p-12 text-center">
-                  <p className="text-sm font-bold text-obsidian">
-                    No contact enquiries yet
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Messages submitted on /contact appear here with topic tags
-                    and status controls.
-                  </p>
-                  <Link
-                    href="/contact"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-teal px-4 py-2 text-xs font-bold text-obsidian hover:bg-aqua"
-                  >
-                    <span>Open contact page</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
-                      <tr>
-                        <th className="px-5 py-3">Reference &amp; Sender</th>
-                        <th className="px-4 py-3">Topic</th>
-                        <th className="px-4 py-3">Message</th>
-                        <th className="px-4 py-3">Received</th>
-                        <th className="px-5 py-3 text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredContacts.map((msg) => (
-                        <tr
-                          key={msg.id}
-                          className="transition-colors hover:bg-canvas/70"
-                        >
-                          <td className="px-5 py-3.5">
-                            <p className="font-bold text-obsidian">{msg.name}</p>
-                            <p className="text-[11px] text-muted">{msg.email}</p>
-                            <p className="font-mono text-[10px] text-muted">
-                              {msg.referenceId}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] font-bold text-obsidian ring-1 ring-border">
-                              {msg.topic}
-                            </span>
-                          </td>
-                          <td className="max-w-md px-4 py-3.5 text-ink/85">
-                            {msg.message}
-                          </td>
-                          <td className="px-4 py-3.5 text-muted tabular-nums">
-                            {formatShortDate(msg.createdAt)}
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <select
-                              aria-label={`Status for ${msg.referenceId}`}
-                              value={msg.status}
-                              disabled={busyId === msg.id}
-                              onChange={(e) =>
-                                void updateContactStatus(msg.id, e.target.value)
-                              }
-                              className="rounded-full border border-border-strong bg-white px-3 py-1 text-xs font-bold text-obsidian focus:border-obsidian focus:outline-none cursor-pointer"
-                            >
-                              <option value="new">New</option>
-                              <option value="in_progress">In progress</option>
-                              <option value="resolved">Resolved</option>
-                            </select>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {/* SECTION 5: FOUR-PART VERIFICATION MATRIX */}
-          {data && section === "verification" ? (
-            <div className="mt-6 space-y-4">
-              {/* Quick City, Audit Filters & Add Installer */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {["all", ...uniqueCities].map((city) => {
-                    const active = cityFilter === city;
-                    return (
-                      <button
-                        key={city}
-                        type="button"
-                        onClick={() => setCityFilter(city)}
-                        className={cn(
-                          "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
-                          active
-                            ? "bg-obsidian text-aqua"
-                            : "bg-white text-obsidian ring-1 ring-border hover:bg-mint/45"
-                        )}
-                      >
-                        {city === "all" ? "All cities" : city}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-full border border-border bg-white p-1 text-xs">
-                    {(
-                      [
-                        { id: "all", label: "All" },
-                        { id: "needs_review", label: "Needs checks (<4/4)" },
-                        { id: "sponsored", label: "Sponsored" },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setAuditFilter(f.id)}
-                        className={cn(
-                          "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
-                          auditFilter === f.id
-                            ? "bg-obsidian text-aqua"
-                            : "text-muted hover:text-obsidian"
-                        )}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingInstaller(null);
-                      setEditorOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-obsidian px-4 py-2 text-xs font-bold text-white hover:bg-forest cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-aqua" aria-hidden="true" />
-                    <span>Add live installer</span>
-                  </button>
-                </div>
+            <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
+              <div className="border-b border-border bg-canvas/60 px-4 py-3 text-xs font-bold text-obsidian">
+                Profile Ownership Claims ({data.claims.length})
               </div>
-
-              <div className="overflow-hidden rounded-[24px] border border-border bg-white">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-canvas text-[11px] font-bold text-muted">
-                      <tr>
-                        <th className="px-5 py-3">Contractor</th>
-                        <th className="px-3 py-3">Audit</th>
-                        <th className="px-3 py-3 text-center">01 Claimed</th>
-                        <th className="px-3 py-3 text-center">02 UK Reg.</th>
-                        <th className="px-3 py-3 text-center">03 Scheme</th>
-                        <th className="px-3 py-3 text-center">04 Contact</th>
-                        <th className="border-l border-border px-4 py-3 text-center">
-                          Sponsored Ad
-                        </th>
-                        <th className="px-4 py-3 text-right">Manage</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredInstallers.map((installer) => {
-                        const cleanName = installer.name.replace(
-                          " (Demo Listing)",
-                          ""
-                        );
-                        const score = countAuditScore(installer);
-
-                        return (
-                          <tr
-                            key={installer.id}
-                            className="transition-colors hover:bg-canvas/65"
+              <div className="divide-y divide-border">
+                {data.claims.length === 0 ? (
+                  <p className="px-4 py-12 text-center text-sm text-muted">
+                    No ownership claims submitted yet.
+                  </p>
+                ) : (
+                  data.claims.map((claim) => (
+                    <div
+                      key={claim.id}
+                      className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-obsidian">
+                            {claim.installer?.name ?? claim.installerSlug}
+                          </span>
+                          <StatusTag status={claim.status} />
+                          <span className="font-mono text-[10px] text-muted">
+                            {claim.referenceId}
+                          </span>
+                        </div>
+                        <p className="text-xs text-obsidian/80">
+                          {claim.claimantName} ({claim.roleInCompany}) &middot;{" "}
+                          <span className="font-mono">{claim.businessEmail}</span>
+                        </p>
+                        <p className="text-xs text-muted">
+                          {claim.verificationNote}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {claim.status !== "approved" ? (
+                          <button
+                            type="button"
+                            disabled={busyId === claim.id}
+                            onClick={() => void reviewClaim(claim.id, "approved")}
+                            className="rounded-md bg-obsidian px-3 py-1.5 text-xs font-bold text-aqua hover:bg-forest cursor-pointer"
                           >
-                            <td className="px-5 py-3.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Link
-                                  href={`/installers/${installer.slug}`}
-                                  className="font-bold text-obsidian hover:text-brand"
-                                >
-                                  {cleanName}
-                                </Link>
-                                <span className="text-[11px] text-muted">
-                                  &middot; {installer.cityName}
-                                </span>
-                                {installer.isDemoRecord ? (
-                                  <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-border">
-                                    Demo
-                                  </span>
-                                ) : (
-                                  <span className="rounded-full bg-mint px-2 py-0.5 text-[10px] font-bold text-obsidian">
-                                    Live
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-[11px] text-muted tabular-nums">
-                                {installer._count.quoteMatches} matched quotes
-                                &middot; Updated {installer.lastUpdatedAt}
-                              </p>
-                            </td>
-
-                            <td className="px-3 py-3.5">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={cn(
-                                    "rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums",
-                                    score === 4
-                                      ? "bg-mint text-obsidian"
-                                      : "bg-blush text-obsidian"
-                                  )}
-                                >
-                                  {score}/4
-                                </span>
-                                {score < 4 ? (
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      busyId === `${installer.id}:all`
-                                    }
-                                    onClick={() =>
-                                      void verifyAllFourChecks(installer)
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-white px-2.5 py-0.5 text-[10px] font-bold text-obsidian hover:border-obsidian cursor-pointer disabled:opacity-45"
-                                  >
-                                    <Check className="h-2.5 w-2.5 text-teal" />
-                                    <span>Verify 4/4</span>
-                                  </button>
-                                ) : null}
-                              </div>
-                            </td>
-
-                            {(
-                              [
-                                {
-                                  key: "companyClaimed",
-                                  label: `Claimed for ${cleanName}`,
-                                  accent: "teal" as const,
-                                },
-                                {
-                                  key: "companyRegistrationChecked",
-                                  label: `Registration checked for ${cleanName}`,
-                                  accent: "teal" as const,
-                                },
-                                {
-                                  key: "certificationIndependentlyVerified",
-                                  label: `Scheme verified for ${cleanName}`,
-                                  accent: "teal" as const,
-                                },
-                                {
-                                  key: "contactDetailsConfirmed",
-                                  label: `Contact confirmed for ${cleanName}`,
-                                  accent: "teal" as const,
-                                },
-                              ] as const
-                            ).map((col) => (
-                              <td
-                                key={col.key}
-                                className="px-3 py-3.5 text-center"
-                              >
-                                <div className="flex justify-center">
-                                  <TactileSwitch
-                                    checked={installer[col.key]}
-                                    disabled={
-                                      busyId === `${installer.id}:${col.key}` ||
-                                      busyId === `${installer.id}:all`
-                                    }
-                                    label={col.label}
-                                    accent={col.accent}
-                                    onToggle={() =>
-                                      void toggleVerification(
-                                        installer,
-                                        col.key
-                                      )
-                                    }
-                                  />
-                                </div>
-                              </td>
-                            ))}
-
-                            <td className="border-l border-border bg-canvas/35 px-4 py-3.5 text-center">
-                              <div className="flex justify-center">
-                                <TactileSwitch
-                                  checked={installer.isSponsored}
-                                  disabled={
-                                    busyId === `${installer.id}:isSponsored`
-                                  }
-                                  label={`Sponsored ad flag for ${cleanName}`}
-                                  accent="obsidian"
-                                  onToggle={() =>
-                                    void toggleVerification(
-                                      installer,
-                                      "isSponsored"
-                                    )
-                                  }
-                                />
-                              </div>
-                            </td>
-
-                            <td className="px-4 py-3.5 text-right">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(installer)}
-                                  className="rounded-full border border-border-strong bg-white p-1.5 text-obsidian hover:border-obsidian cursor-pointer"
-                                  aria-label={`Edit ${cleanName}`}
-                                  title="Edit installer"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={
-                                    busyId === `${installer.id}:delete`
-                                  }
-                                  onClick={() => void deleteInstaller(installer)}
-                                  className="rounded-full border border-border-strong bg-white p-1.5 text-red-700 hover:border-red-300 cursor-pointer disabled:opacity-45"
-                                  aria-label={`Delete ${cleanName}`}
-                                  title="Delete installer"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            Approve ownership
+                          </button>
+                        ) : null}
+                        {claim.status !== "rejected" ? (
+                          <button
+                            type="button"
+                            disabled={busyId === claim.id}
+                            onClick={() => void reviewClaim(claim.id, "rejected")}
+                            className="rounded-md border border-border bg-white px-3 py-1.5 text-xs font-semibold text-muted hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
-            </div>
+            </section>
+          ) : null}
+
+          {/* ==================== 6. CONTACT INBOX ==================== */}
+          {data && section === "contacts" ? (
+            <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
+              <div className="border-b border-border bg-canvas/60 px-4 py-3 text-xs font-bold text-obsidian">
+                Contact Inbox ({data.contactMessages.length})
+              </div>
+              <div className="divide-y divide-border">
+                {data.contactMessages.length === 0 ? (
+                  <p className="px-4 py-12 text-center text-sm text-muted">
+                    No contact messages received yet.
+                  </p>
+                ) : (
+                  data.contactMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-start"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-obsidian">
+                            {msg.name}
+                          </span>
+                          <span className="rounded bg-canvas px-2 py-0.5 font-mono text-[10px] font-bold text-obsidian ring-1 ring-border">
+                            {msg.topic}
+                          </span>
+                          <StatusTag status={msg.status} />
+                        </div>
+                        <p className="font-mono text-[11px] text-muted">
+                          {msg.email} &middot; {formatShortDate(msg.createdAt)}
+                        </p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-obsidian/85">
+                          {msg.message}
+                        </p>
+                      </div>
+                      <select
+                        aria-label={`Status for ${msg.referenceId}`}
+                        value={msg.status}
+                        disabled={busyId === msg.id}
+                        onChange={(e) =>
+                          void updateContactStatus(msg.id, e.target.value)
+                        }
+                        className="h-8 shrink-0 rounded-md border border-border bg-white px-2.5 text-xs font-bold text-obsidian cursor-pointer"
+                      >
+                        <option value="new">New</option>
+                        <option value="in_progress">In progress</option>
+                        <option value="resolved">Resolved</option>
+                      </select>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
           ) : null}
         </div>
       </div>
 
+      {/* ==================== STICKY FLOATING BULK ACTION BARS ==================== */}
+      {section === "registrations" && selectedRegIds.size > 0 ? (
+        <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
+            {selectedRegIds.size} selected
+          </span>
+
+          {bulkBusyLabel ? (
+            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleBulkRegistrations("approve")}
+                className="inline-flex items-center gap-1.5 rounded-md bg-teal px-3 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Approve &amp; Publish
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkRegistrations("reject")}
+                className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkRegistrations("pending")}
+                className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Pending
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkRegistrations("delete")}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+                  confirmDeleteScope === "registrations"
+                    ? "bg-red-500 text-white"
+                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+                )}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {confirmDeleteScope === "registrations"
+                  ? "Confirm Delete?"
+                  : "Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRegIds(new Set());
+                  setConfirmDeleteScope(null);
+                }}
+                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+                aria-label="Clear selection"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {section === "verification" && selectedInstIds.size > 0 ? (
+        <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
+            {selectedInstIds.size} selected
+          </span>
+
+          {bulkBusyLabel ? (
+            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleBulkInstallers("verify_scheme")}
+                className="inline-flex items-center gap-1 rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Verify Scheme
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkInstallers("confirm_contact")}
+                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                Confirm Contact
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkInstallers("check_registration")}
+                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                Check Reg
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkInstallers("set_sponsored")}
+                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-mint hover:bg-white/20 cursor-pointer"
+              >
+                Sponsor
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkInstallers("delete")}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+                  confirmDeleteScope === "installers"
+                    ? "bg-red-500 text-white"
+                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+                )}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {confirmDeleteScope === "installers"
+                  ? "Confirm Delete?"
+                  : "Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedInstIds(new Set());
+                  setConfirmDeleteScope(null);
+                }}
+                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+                aria-label="Clear selection"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {section === "quotes" && selectedQuoteIds.size > 0 ? (
+        <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-aqua/30 bg-obsidian px-4 py-2.5 text-xs text-white shadow-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-aqua px-2 py-0.5 font-mono text-xs font-bold text-obsidian tabular-nums">
+            {selectedQuoteIds.size} quotes
+          </span>
+
+          {bulkBusyLabel ? (
+            <span className="px-2 font-semibold text-mint">{bulkBusyLabel}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleBulkQuotes({ action: "status", status: "matched" })
+                }
+                className="rounded-md bg-teal px-2.5 py-1.5 font-bold text-obsidian hover:bg-aqua cursor-pointer"
+              >
+                Mark Matched
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleBulkQuotes({
+                    action: "status",
+                    status: "contacted",
+                  })
+                }
+                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                Contacted
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleBulkQuotes({ action: "status", status: "closed" })
+                }
+                className="rounded-md bg-white/10 px-2.5 py-1.5 font-semibold text-white hover:bg-white/20 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBulkQuotes({ action: "delete" })}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold cursor-pointer",
+                  confirmDeleteScope === "quotes"
+                    ? "bg-red-500 text-white"
+                    : "bg-red-500/20 text-red-200 hover:bg-red-500/35"
+                )}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {confirmDeleteScope === "quotes" ? "Confirm Delete?" : "Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedQuoteIds(new Set());
+                  setConfirmDeleteScope(null);
+                }}
+                className="ml-1 rounded-md p-1 text-white/60 hover:text-white cursor-pointer"
+                aria-label="Clear selection"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {/* Installer Create / Edit Modal */}
       <InstallerEditorModal
         open={editorOpen}
         initial={editingInstaller}
         cities={data?.cities ?? []}
-        onClose={() => setEditorOpen(false)}
-        onSaved={(message) => {
-          setToast(message);
+        onClose={() => {
+          setEditorOpen(false);
+          setEditingInstaller(null);
+        }}
+        onSaved={(msg) => {
+          setEditorOpen(false);
+          setEditingInstaller(null);
+          setToast(msg);
           void loadOverview();
         }}
       />

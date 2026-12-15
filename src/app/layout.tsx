@@ -32,6 +32,29 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  applicationName: siteConfig.name,
+  category: "Home & Energy Infrastructure",
+  keywords: [
+    "EV charger installer UK",
+    "home EV charger installation",
+    "OZEV approved EV installer",
+    "NICEIC EV charger electrician",
+    "NAPIT EV charger installer",
+    "workplace EV charging UK",
+    "Ohme installer UK",
+    "Hypervolt installer UK",
+    "myenergi zappi installer",
+    "BS 7671 EV installation",
+  ],
+  authors: [{ name: siteConfig.name, url: siteConfig.domain }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
+  alternates: {
+    canonical: "/",
+    languages: {
+      "en-GB": "/",
+    },
+  },
   openGraph: {
     type: "website",
     locale: siteConfig.locale,
@@ -39,15 +62,30 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     title: `${siteConfig.name} | Find Trusted UK EV Charger Installers`,
     description: siteConfig.description,
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: `${siteConfig.name} — Independent UK EV Charger Installer Directory`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: `${siteConfig.name} | Find Trusted UK EV Charger Installers`,
     description: siteConfig.description,
+    images: ["/twitter-image"],
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
 };
 

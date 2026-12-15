@@ -13,6 +13,11 @@ export function buildOrganizationJsonLd() {
     "@type": "Organization",
     name: siteConfig.name,
     url: siteConfig.domain,
+    logo: {
+      "@type": "ImageObject",
+      url: `${siteConfig.domain}/icon.svg`,
+    },
+    image: `${siteConfig.domain}/opengraph-image`,
     description: siteConfig.description,
     areaServed: {
       "@type": "Country",
@@ -25,6 +30,27 @@ export function buildOrganizationJsonLd() {
       areaServed: "GB",
       availableLanguage: "English",
     },
+  };
+}
+
+export function buildItemListJsonLd(
+  name: string,
+  items: Array<{ name: string; href: string; description?: string }>
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: item.name,
+      url: item.href.startsWith("http")
+        ? item.href
+        : `${siteConfig.domain}${item.href}`,
+      ...(item.description ? { description: item.description } : {}),
+    })),
   };
 }
 

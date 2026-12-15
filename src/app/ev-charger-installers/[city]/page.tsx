@@ -43,6 +43,16 @@ export async function generateMetadata({
     alternates: {
       canonical: `/ev-charger-installers/${city.slug}`,
     },
+    openGraph: {
+      title: city.metaTitle,
+      description: city.metaDescription,
+      url: `/ev-charger-installers/${city.slug}`,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: city.metaTitle,
+      description: city.metaDescription,
+    },
     robots: indexable
       ? { index: true, follow: true }
       : { index: false, follow: true },

@@ -37,11 +37,22 @@ export async function generateMetadata({
     return { title: "Installer not found" };
   }
 
+  const pageTitle = `${installer.name} | EV Charger Installer in ${installer.cityName}`;
   return {
-    title: `${installer.name} | EV Charger Installer in ${installer.cityName}`,
+    title: pageTitle,
     description: installer.shortDescription,
     alternates: {
       canonical: `/installers/${installer.slug}`,
+    },
+    openGraph: {
+      title: pageTitle,
+      description: installer.shortDescription,
+      url: `/installers/${installer.slug}`,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: pageTitle,
+      description: installer.shortDescription,
     },
     robots: installer.isDemoRecord
       ? { index: false, follow: true }

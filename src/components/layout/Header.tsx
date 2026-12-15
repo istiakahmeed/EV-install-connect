@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Zap } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { BrandWordmark } from "@/components/ui/BrandLogo";
 import { ButtonLink } from "@/components/ui/Button";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
 
@@ -10,15 +10,10 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-forest hover:opacity-90 transition-opacity"
+          className="inline-flex items-center hover:opacity-90 transition-opacity"
           aria-label="EVInstallConnect home"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-obsidian text-aqua">
-            <Zap className="h-4 w-4 fill-current" aria-hidden="true" />
-          </span>
-          <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-tight text-forest">
-            EVInstallConnect
-          </span>
+          <BrandWordmark />
         </Link>
 
         <nav

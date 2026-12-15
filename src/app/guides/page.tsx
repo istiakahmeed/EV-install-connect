@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getAllGuides } from "@/lib/data/repository";
+import { buildItemListJsonLd } from "@/lib/seo/jsonld";
 import { formatIsoDateUk } from "@/lib/utils/postcode";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 
@@ -13,6 +15,12 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/guides",
   },
+  openGraph: {
+    title: "UK EV Charger Installation Guides & Standards | EVInstallConnect",
+    description:
+      "Plain-English UK briefings on EV installation costs, OZEV grants, smart chargers, and BS 7671 electrical standards.",
+    url: "/guides",
+  },
 };
 
 export default async function GuidesIndexPage() {
@@ -22,6 +30,16 @@ export default async function GuidesIndexPage() {
 
   return (
     <div className="bg-canvas pb-20">
+      <JsonLd
+        data={buildItemListJsonLd(
+          "UK EV Charger Installation Guides",
+          guides.map((g) => ({
+            name: g.title,
+            href: `/guides/${g.slug}`,
+            description: g.excerpt,
+          }))
+        )}
+      />
       <div className="border-b border-border bg-white pb-12 pt-8 sm:pb-14 sm:pt-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Breadcrumbs

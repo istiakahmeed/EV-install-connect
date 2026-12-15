@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Zap } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { BrandWordmark } from "@/components/ui/BrandLogo";
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -16,14 +16,10 @@ export function Footer() {
           <div className="lg:col-span-4">
             <Link
               href="/"
-              className="inline-flex items-center gap-2.5 text-white hover:opacity-90 transition-opacity"
+              className="inline-flex items-center text-white hover:opacity-90 transition-opacity"
+              aria-label="EVInstallConnect home"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aqua text-obsidian">
-                <Zap className="h-4 w-4 fill-current" aria-hidden="true" />
-              </span>
-              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-tight">
-                EVInstallConnect
-              </span>
+              <BrandWordmark dark />
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/75">
               An independent UK directory connecting homeowners, landlords, and
