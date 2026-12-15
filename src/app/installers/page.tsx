@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { getAllCities, searchInstallers } from "@/lib/data/repository";
+import { searchInstallers } from "@/lib/data/repository";
+import { UK_CITIES } from "@/lib/data/locations";
 import type {
   BusinessSegment,
   ChargerBrandSlug,
@@ -67,20 +68,19 @@ export default async function InstallersDirectoryPage({
     Number.parseInt(getSingleParam(sp.page) || "1", 10) || 1
   );
 
-  const [result, cities] = await Promise.all([
-    searchInstallers({
-      query: q,
-      city,
-      service,
-      brand,
-      segment,
-      verifiedOnly: verified,
-      sort,
-      page,
-      pageSize: 9,
-    }),
-    getAllCities(),
-  ]);
+  const result = await searchInstallers({
+    query: q,
+    city,
+    service,
+    brand,
+    segment,
+    verifiedOnly: verified,
+    sort,
+    page,
+    pageSize: 9,
+  });
+
+  const cities = UK_CITIES;
 
   return (
     <div className="bg-canvas pb-20">

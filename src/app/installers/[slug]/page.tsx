@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
-  getAllInstallers,
   getInstallerBySlug,
   getRelatedInstallers,
 } from "@/lib/data/repository";
@@ -24,8 +23,8 @@ interface InstallerProfilePageProps {
 }
 
 export async function generateStaticParams() {
-  const installers = await getAllInstallers();
-  return installers.map((installer) => ({ slug: installer.slug }));
+  // Render installer profiles on-demand and cache via 300s ISR instead of loading 5,500+ rows at build time
+  return [];
 }
 
 export async function generateMetadata({

@@ -16,7 +16,7 @@ import type { CityLocation } from "@/types/location";
 
 export type InstallerWithRelations = PrismaInstaller & {
   certifications: PrismaCertification[];
-  reviews: PrismaReview[];
+  reviews?: PrismaReview[];
 };
 
 function parseJsonArray<T>(raw: string, fallback: T[] = []): T[] {
@@ -66,7 +66,7 @@ export function mapInstallerRowToRecord(
     verifiedAt: cert.verifiedAt ?? undefined,
   }));
 
-  const reviews: GenuineReview[] = row.reviews.map((rev) => ({
+  const reviews: GenuineReview[] = (row.reviews ?? []).map((rev) => ({
     id: rev.id,
     authorName: rev.authorName,
     source: rev.source,

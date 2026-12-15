@@ -1,13 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import type {
-  BusinessSegment,
-  InstallerRecord,
-  ServiceCategorySlug,
-} from "@/types/installer";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import type { InstallerRecord, ServiceCategorySlug } from "@/types/installer";
 import { SERVICE_CATEGORIES } from "@/lib/data/catalog";
 import { InstallerCard } from "@/components/directory/InstallerCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -19,50 +15,38 @@ export function CityInstallersList({
   cityName,
   installers,
   total,
-  currentPage,
-  totalPages,
-  selectedService,
-  selectedSegment,
 }: {
   citySlug: string;
   cityName: string;
   installers: InstallerRecord[];
   total: number;
-  currentPage: number;
-  totalPages: number;
-  selectedService: ServiceCategorySlug | "";
-  selectedSegment: BusinessSegment | "";
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = React.useTransition();
+  const [selectedService, setSelectedService] = React.useState<
+    ServiceCategorySlug | ""
+  >("");
+  const [segment, setSegment] = React.useState<"" | "residential" | "commercial">(
+    ""
+  );
+  const [visibleCount, setVisibleCount] = React.useState(12);
 
-  function navigate(next: {
-    service?: ServiceCategorySlug | "";
-    segment?: BusinessSegment | "";
-    page?: number;
-  }) {
-    const svc = next.service !== undefined ? next.service : selectedService;
-    const seg = next.segment !== undefined ? next.segment : selectedSegment;
-    const pg = next.page !== undefined ? next.page : 1;
+  const availableServices = React.useMemo(() => {
+    const present = new Set(installers.flatMap((i) => i.services));
+    return SERVICE_CATEGORIES.filter((s) => present.has(s.slug));
+  }, [installers]);
 
-    const params = new URLSearchParams();
-    if (svc) params.set("service", svc);
-    if (seg) params.set("segment", seg);
-    if (pg > 1) params.set("page", String(pg));
-
-    const qs = params.toString();
-    startTransition(() => {
-      router.push(
-        qs
-          ? `/ev-charger-installers/${citySlug}?${qs}`
-          : `/ev-charger-installers/${citySlug}`
-      );
+  const filtered = React.useMemo(() => {
+    return installers.filter((item) => {
+      if (selectedService && !item.services.includes(selectedService)) {
+        return false;
+      }
+      if (segment && !item.segments.includes(segment)) {
+        return false;
+      }
+      return true;
     });
-  }
+  }, [installers, selectedService, segment]);
 
-  const hasFilters = Boolean(selectedService || selectedSegment);
-
-  if (total === 0 && !hasFilters) {
+  if (total === 0) {
     return (
       <EmptyState
         title={`Onboarding local EV charger installers in ${cityName}`}
@@ -89,7 +73,8 @@ export function CityInstallersList({
     );
   }
 
-  const pageSize = 12;
+  const visible = filtered.slice(0, visibleCount);
+  const hasMorePreview = filtered.length > visible.length;
 
   return (
     <div className="space-y-6">
@@ -101,7 +86,7 @@ export function CityInstallersList({
         >
           <button
             type="button"
-            onClick={() => navigate({ service: "", page: 1 })}
+            onClick={() => setSelectedService("")}
             className={cn(
               "rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
               selectedService === ""
@@ -111,15 +96,12 @@ export function CityInstallersList({
           >
             All services
           </button>
-          {SERVICE_CATEGORIES.slice(0, 4).map((s) => (
+          {availableServices.map((s) => (
             <button
               key={s.slug}
               type="button"
               onClick={() =>
-                navigate({
-                  service: selectedService === s.slug ? "" : s.slug,
-                  page: 1,
-                })
+                setSelectedService(selectedService === s.slug ? "" : s.slug)
               }
               className={cn(
                 "rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer",
@@ -144,10 +126,10 @@ export function CityInstallersList({
             <button
               key={opt.label}
               type="button"
-              onClick={() => navigate({ segment: opt.value, page: 1 })}
+              onClick={() => setSegment(opt.value)}
               className={cn(
                 "rounded-full px-3 py-1 font-bold transition-colors cursor-pointer",
-                selectedSegment === opt.value
+                segment === opt.value
                   ? "bg-obsidian text-aqua"
                   : "text-muted hover:text-obsidian"
               )}
@@ -158,67 +140,69 @@ export function CityInstallersList({
         </div>
       </div>
 
-      {installers.length === 0 ? (
+      {filtered.length === 0 ? (
         <EmptyState
           title={`No ${cityName} listings match that filter`}
-          description="Clear the local filter to see all installers covering this city."
+          description="Clear the local filter or browse the full searchable directory for this city."
           action={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate({ service: "", segment: "", page: 1 })}
-            >
-              Reset local filters
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedService("");
+                  setSegment("");
+                }}
+              >
+                Reset local filters
+              </Button>
+              <ButtonLink
+                href={`/installers?city=${citySlug}`}
+                variant="primary"
+                size="sm"
+              >
+                Search all {total.toLocaleString("en-GB")} {cityName} pros
+              </ButtonLink>
+            </div>
           }
         />
       ) : (
-        <div
-          className={cn(
-            "space-y-6 transition-opacity",
-            isPending && "opacity-60"
-          )}
-        >
+        <div className="space-y-6">
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {installers.map((installer) => (
+            {visible.map((installer) => (
               <InstallerCard key={installer.id} installer={installer} />
             ))}
           </div>
 
-          {totalPages > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white px-5 py-3.5 text-xs">
-              <span className="font-medium text-muted tabular-nums">
-                Showing {(currentPage - 1) * pageSize + 1}&ndash;
-                {Math.min(currentPage * pageSize, total)} of{" "}
-                {total.toLocaleString("en-GB")} installers in {cityName}
-              </span>
-              <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white px-5 py-4 text-xs">
+            <span className="font-medium text-muted tabular-nums">
+              Showing {visible.length} of {total.toLocaleString("en-GB")}{" "}
+              contractors in {cityName}
+            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {hasMorePreview ? (
                 <button
                   type="button"
-                  disabled={currentPage <= 1 || isPending}
-                  onClick={() => navigate({ page: Math.max(1, currentPage - 1) })}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-canvas px-3 font-bold text-obsidian transition-colors hover:border-obsidian disabled:opacity-40 cursor-pointer"
+                  onClick={() => setVisibleCount((n) => n + 12)}
+                  className="inline-flex h-9 items-center rounded-full border border-border bg-canvas px-4 font-bold text-obsidian transition-colors hover:border-obsidian cursor-pointer"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Previous
+                  Show more in {cityName}
                 </button>
-                <span className="px-2 font-mono text-xs font-bold text-obsidian tabular-nums">
-                  {currentPage} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={currentPage >= totalPages || isPending}
-                  onClick={() =>
-                    navigate({ page: Math.min(totalPages, currentPage + 1) })
-                  }
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-canvas px-3 font-bold text-obsidian transition-colors hover:border-obsidian disabled:opacity-40 cursor-pointer"
+              ) : null}
+              {total > visible.length ? (
+                <Link
+                  href={`/installers?city=${citySlug}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-obsidian px-4 font-bold text-aqua transition-colors hover:bg-forest"
                 >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
+                  <span>
+                    Search all {total.toLocaleString("en-GB")} {cityName}{" "}
+                    installers
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ) : null}
             </div>
-          ) : null}
+          </div>
         </div>
       )}
     </div>
