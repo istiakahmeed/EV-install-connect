@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/config/site";
 import {
   getAllGuides,
-  getAllInstallers,
   getIndexableCities,
+  getLiveInstallerSitemapEntries,
 } from "@/lib/data/repository";
 
 export const revalidate = 3600;
@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [cities, guides, installers] = await Promise.all([
     getIndexableCities(),
     getAllGuides(),
-    getAllInstallers(),
+    getLiveInstallerSitemapEntries(),
   ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -93,14 +93,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Only include non-demo live business profiles in production XML sitemap
-  const installerRoutes: MetadataRoute.Sitemap = installers
-    .filter((i) => !i.isDemoRecord)
-    .map((installer) => ({
-      url: `${siteConfig.domain}/installers/${installer.slug}`,
-      lastModified: new Date(installer.lastUpdatedAt),
-      changeFrequency: "weekly",
-      priority: 0.75,
-    }));
+  const installerRoutes: MetadataRoute.Sitemap = installers.map((installer) => ({
+    url: `${siteConfig.domain}/installers/${installer.slug}`,
+    lastModified: new Date(installer.lastUpdatedAt),
+    changeFrequency: "weekly",
+    priority: 0.75,
+  }));
 
   return [...staticRoutes, ...cityRoutes, ...guideRoutes, ...installerRoutes];
 }

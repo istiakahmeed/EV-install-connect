@@ -8,12 +8,12 @@ import {
   mapInstallerRowToRecord,
 } from "@/lib/db/mappers";
 import { extractPostcodeArea } from "@/lib/utils/postcode";
+import type { Prisma } from "@/generated/prisma/client";
 import type {
   ChargerBrandSlug,
   InstallerRecord,
   InstallerSearchParams,
   InstallerSearchResult,
-  ServiceCategorySlug,
 } from "@/types/installer";
 import type { CityLocation } from "@/types/location";
 import type { GuideArticle } from "@/types/guide";
@@ -44,6 +44,91 @@ export async function getAllInstallers(): Promise<InstallerRecord[]> {
     ],
   });
   return rows.map(mapInstallerRowToRecord);
+}
+
+export async function getLiveInstallerSitemapEntries(): Promise<
+  Array<{ slug: string; lastUpdatedAt: string }>
+> {
+  const prisma = await getPrisma();
+  return prisma.installer.findMany({
+    where: { isDemoRecord: false },
+    select: { slug: true, lastUpdatedAt: true },
+    orderBy: { lastUpdatedAt: "desc" },
+  });
+}
+
+/**
+ * Lightweight homepage query: fetches only top 4 preview installers per city
+ * (max ~100 rows instead of 5,000+), plus accurate per-city totals and brand counts via SQL.
+ */
+export async function getHomeDirectoryOverview(): Promise<{
+  cities: Array<{ city: CityLocation; installerCount: number }>;
+  previewInstallers: InstallerRecord[];
+  totalInstallersCount: number;
+  brandCounts: Partial<Record<ChargerBrandSlug, number>>;
+}> {
+  const prisma = await getPrisma();
+
+  const [citiesWithCounts, topIdRows, brandCountEntries] = await Promise.all([
+    getCitiesWithInstallerCounts(),
+    prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM (
+        SELECT id,
+          ROW_NUMBER() OVER (
+            PARTITION BY citySlug
+            ORDER BY certificationIndependentlyVerified DESC,
+                     companyClaimed DESC,
+                     lastUpdatedAt DESC,
+                     name ASC
+          ) AS rn
+        FROM Installer
+        WHERE isDemoRecord = 0
+      ) WHERE rn <= 4
+    `,
+    Promise.all(
+      CHARGER_BRANDS.map(async (b) => {
+        const count = await prisma.installer.count({
+          where: {
+            isDemoRecord: false,
+            chargerBrandsJson: { contains: `"${b.slug}"` },
+          },
+        });
+        return [b.slug, count] as const;
+      })
+    ),
+  ]);
+
+  const topIds = topIdRows.map((r) => r.id);
+  const previewRows =
+    topIds.length > 0
+      ? await prisma.installer.findMany({
+          where: { id: { in: topIds } },
+          include: INSTALLER_INCLUDE,
+          orderBy: [
+            { certificationIndependentlyVerified: "desc" },
+            { companyClaimed: "desc" },
+            { lastUpdatedAt: "desc" },
+            { name: "asc" },
+          ],
+        })
+      : [];
+
+  const totalInstallersCount = citiesWithCounts.reduce(
+    (sum, item) => sum + item.installerCount,
+    0
+  );
+
+  const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
+  for (const [slug, count] of brandCountEntries) {
+    if (count > 0) brandCounts[slug] = count;
+  }
+
+  return {
+    cities: citiesWithCounts,
+    previewInstallers: previewRows.map(mapInstallerRowToRecord),
+    totalInstallersCount,
+    brandCounts,
+  };
 }
 
 export async function getSponsoredInstallers(): Promise<InstallerRecord[]> {
@@ -97,15 +182,10 @@ export async function getRelatedInstallers(
     .map(mapInstallerRowToRecord);
 }
 
-function verificationScore(installer: InstallerRecord): number {
-  let score = 0;
-  if (installer.verification.certificationIndependentlyVerified) score += 4;
-  if (installer.verification.companyRegistrationChecked) score += 2;
-  if (installer.verification.companyClaimed) score += 1;
-  if (installer.verification.contactDetailsConfirmed) score += 1;
-  return score;
-}
-
+/**
+ * SQL-first paginated installer search — pushes all filters, sorting, and pagination
+ * directly into SQLite / Cloudflare D1 so only `pageSize` rows (e.g. 9) are fetched.
+ */
 export async function searchInstallers(
   params: InstallerSearchParams = {}
 ): Promise<InstallerSearchResult> {
@@ -122,81 +202,83 @@ export async function searchInstallers(
   } = params;
 
   const prisma = await getPrisma();
-  const rows = await prisma.installer.findMany({
-    where: {
-      ...(city ? { citySlug: city.toLowerCase() } : {}),
-      ...(verifiedOnly ? { certificationIndependentlyVerified: true } : {}),
-    },
-    include: INSTALLER_INCLUDE,
-  });
-
-  let results = rows.map(mapInstallerRowToRecord);
-
-  const trimmedQuery = query.trim().toLowerCase();
-  const postcodeArea = extractPostcodeArea(query);
-
-  if (service) {
-    results = results.filter((item) =>
-      item.services.includes(service as ServiceCategorySlug)
-    );
-  }
-
-  if (brand) {
-    results = results.filter((item) =>
-      item.chargerBrands.includes(brand as ChargerBrandSlug)
-    );
-  }
-
-  if (segment) {
-    results = results.filter((item) => item.segments.includes(segment));
-  }
-
-  if (trimmedQuery) {
-    results = results.filter((item) => {
-      if (
-        postcodeArea &&
-        item.postcodeAreas.some(
-          (area) => area.toUpperCase() === postcodeArea.toUpperCase()
-        )
-      ) {
-        return true;
-      }
-      const haystack = [
-        item.name,
-        item.cityName,
-        item.region,
-        item.shortDescription,
-        ...item.serviceAreas,
-        ...item.postcodeAreas,
-        ...item.chargerBrands,
-        ...item.services,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(trimmedQuery);
-    });
-  }
-
-  results.sort((a, b) => {
-    if (sort === "name_asc") {
-      return a.name.localeCompare(b.name);
-    }
-    if (sort === "recently_updated") {
-      return b.lastUpdatedAt.localeCompare(a.lastUpdatedAt);
-    }
-    const diff = verificationScore(b) - verificationScore(a);
-    if (diff !== 0) return diff;
-    return b.lastUpdatedAt.localeCompare(a.lastUpdatedAt);
-  });
-
-  const total = results.length;
   const safePageSize = Math.max(1, Math.min(pageSize, 24));
+  const andConditions: Prisma.InstallerWhereInput[] = [];
+
+  if (!siteConfig.isDemoMode) {
+    andConditions.push({ isDemoRecord: false });
+  }
+  if (city) {
+    andConditions.push({ citySlug: city.toLowerCase() });
+  }
+  if (verifiedOnly) {
+    andConditions.push({ certificationIndependentlyVerified: true });
+  }
+  if (service) {
+    andConditions.push({ servicesJson: { contains: `"${service}"` } });
+  }
+  if (brand) {
+    andConditions.push({ chargerBrandsJson: { contains: `"${brand}"` } });
+  }
+  if (segment) {
+    andConditions.push({ segmentsJson: { contains: `"${segment}"` } });
+  }
+
+  const trimmedQuery = query.trim();
+  const postcodeArea = extractPostcodeArea(trimmedQuery);
+  if (trimmedQuery) {
+    const orClauses: Prisma.InstallerWhereInput[] = [
+      { name: { contains: trimmedQuery } },
+      { cityName: { contains: trimmedQuery } },
+      { region: { contains: trimmedQuery } },
+      { shortDescription: { contains: trimmedQuery } },
+      { postcodeAreasJson: { contains: trimmedQuery.toUpperCase() } },
+      { serviceAreasJson: { contains: trimmedQuery } },
+      { chargerBrandsJson: { contains: trimmedQuery.toLowerCase() } },
+    ];
+    if (postcodeArea) {
+      orClauses.push({
+        postcodeAreasJson: { contains: `"${postcodeArea.toUpperCase()}"` },
+      });
+    }
+    andConditions.push({ OR: orClauses });
+  }
+
+  const where: Prisma.InstallerWhereInput =
+    andConditions.length > 0 ? { AND: andConditions } : {};
+
+  const orderBy: Prisma.InstallerOrderByWithRelationInput[] =
+    sort === "name_asc"
+      ? [{ name: "asc" }]
+      : sort === "recently_updated"
+        ? [{ lastUpdatedAt: "desc" }, { name: "asc" }]
+        : [
+            { certificationIndependentlyVerified: "desc" },
+            { companyRegistrationChecked: "desc" },
+            { companyClaimed: "desc" },
+            { contactDetailsConfirmed: "desc" },
+            { lastUpdatedAt: "desc" },
+            { name: "asc" },
+          ];
+
+  const total = await prisma.installer.count({ where });
   const totalPages = Math.max(1, Math.ceil(total / safePageSize));
   const safePage = Math.max(1, Math.min(page, totalPages));
-  const start = (safePage - 1) * safePageSize;
+  const skip = (safePage - 1) * safePageSize;
+
+  const rows =
+    total > 0
+      ? await prisma.installer.findMany({
+          where,
+          include: INSTALLER_INCLUDE,
+          orderBy,
+          skip,
+          take: safePageSize,
+        })
+      : [];
 
   return {
-    items: results.slice(start, start + safePageSize),
+    items: rows.map(mapInstallerRowToRecord),
     total,
     page: safePage,
     pageSize: safePageSize,
@@ -232,11 +314,16 @@ export async function getInstallersForCity(
 ): Promise<InstallerRecord[]> {
   const prisma = await getPrisma();
   const rows = await prisma.installer.findMany({
-    where: { citySlug: citySlug.toLowerCase() },
+    where: {
+      citySlug: citySlug.toLowerCase(),
+      ...(!siteConfig.isDemoMode ? { isDemoRecord: false } : {}),
+    },
     include: INSTALLER_INCLUDE,
     orderBy: [
       { certificationIndependentlyVerified: "desc" },
+      { companyClaimed: "desc" },
       { lastUpdatedAt: "desc" },
+      { name: "asc" },
     ],
   });
   return rows.map(mapInstallerRowToRecord);
@@ -335,15 +422,40 @@ export interface ScoredInstallerMatch {
 export async function scoreInstallersForQuote(
   input: QuoteMatchInput
 ): Promise<ScoredInstallerMatch[]> {
-  const allInstallers = (await getAllInstallers()).filter(
-    (installer) => siteConfig.isDemoMode || !installer.isDemoRecord
-  );
+  const prisma = await getPrisma();
   const area = extractPostcodeArea(input.postcode);
+
+  // Narrow candidates in SQL instead of loading all 5,000+ installers
+  const orConditions: Prisma.InstallerWhereInput[] = [];
+  if (input.preferredInstallerSlug) {
+    orConditions.push({ slug: input.preferredInstallerSlug });
+  }
+  if (area) {
+    orConditions.push({
+      postcodeAreasJson: { contains: `"${area.toUpperCase()}"` },
+    });
+  }
+
+  const candidateRows = await prisma.installer.findMany({
+    where: {
+      ...(!siteConfig.isDemoMode ? { isDemoRecord: false } : {}),
+      ...(orConditions.length > 0 ? { OR: orConditions } : {}),
+    },
+    include: INSTALLER_INCLUDE,
+    orderBy: [
+      { certificationIndependentlyVerified: "desc" },
+      { companyClaimed: "desc" },
+      { contactDetailsConfirmed: "desc" },
+    ],
+    take: 60,
+  });
+
+  const candidates = candidateRows.map(mapInstallerRowToRecord);
   const isCommercial =
     input.installationType === "workplace-commercial" ||
     input.installationType === "fleet-depot";
 
-  const scored = allInstallers.map((installer) => {
+  const scored = candidates.map((installer) => {
     let score = 0;
     if (
       input.preferredInstallerSlug &&

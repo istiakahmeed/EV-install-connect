@@ -2,7 +2,16 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { CHARGER_BRANDS, SERVICE_CATEGORIES } from "@/lib/data/catalog";
 import { cn } from "@/lib/utils/cn";
 
@@ -28,8 +37,37 @@ export function DirectoryFilters({
   totalResults,
 }: DirectoryFiltersProps) {
   const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [showAllCities, setShowAllCities] = React.useState(false);
+  const [canScrollLeft, setCanScrollLeft] = React.useState(false);
+  const [canScrollRight, setCanScrollRight] = React.useState(false);
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
   const [values, setValues] = React.useState<DirectoryFilterValues>(initial);
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  React.useEffect(() => {
+    if (showAllCities) return;
+    updateScrollState();
+    window.addEventListener("resize", updateScrollState);
+    return () => window.removeEventListener("resize", updateScrollState);
+  }, [showAllCities, cities.length, updateScrollState]);
+
+  function scrollRail(direction: "left" | "right") {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const amount = Math.max(260, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({
+      left: direction === "left" ? -amount : amount,
+      behavior: "smooth",
+    });
+  }
 
   React.useEffect(() => {
     setValues(initial);
@@ -55,7 +93,9 @@ export function DirectoryFilters({
     if (next.sort && next.sort !== "relevance") params.set("sort", next.sort);
 
     const qs = params.toString();
-    router.push(qs ? `/installers?${qs}` : "/installers");
+    startTransition(() => {
+      router.push(qs ? `/installers?${qs}` : "/installers");
+    });
   };
 
   const updateField = <K extends keyof DirectoryFilterValues>(
@@ -81,7 +121,9 @@ export function DirectoryFilters({
       sort: "relevance",
     };
     setValues(empty);
-    router.push("/installers");
+    startTransition(() => {
+      router.push("/installers");
+    });
   };
 
   const activeBrandLabel = values.brand
@@ -93,44 +135,123 @@ export function DirectoryFilters({
 
   return (
     <div className="space-y-4">
-      {/* 1-Click UK City Quick-Filter Pills */}
+      {/* Clean Scrollbar-Free UK City Quick-Filter Rail */}
       <div
-        className="flex items-center gap-2 overflow-x-auto pb-1"
-        role="group"
-        aria-label="Quick filter by UK city"
+        className={cn(
+          "flex gap-2.5",
+          showAllCities ? "items-start" : "items-center"
+        )}
       >
-        <button
-          type="button"
-          onClick={() => updateField("city", "")}
-          className={cn(
-            "shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
-            values.city === ""
-              ? "bg-obsidian text-aqua"
-              : "bg-white text-obsidian ring-1 ring-border hover:bg-mint/45"
-          )}
-        >
-          All UK
-        </button>
-        {cities.map((c) => {
-          const isCityActive = values.city === c.slug;
-          return (
+        <div className="relative min-w-0 flex-1">
+          {!showAllCities && canScrollLeft ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-canvas via-canvas/90 to-transparent"
+            />
+          ) : null}
+
+          {!showAllCities && canScrollRight ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-canvas via-canvas/90 to-transparent"
+            />
+          ) : null}
+
+          <div
+            ref={scrollerRef}
+            onScroll={updateScrollState}
+            className={cn(
+              "flex items-center gap-2 py-1.5 px-0.5",
+              showAllCities
+                ? "flex-wrap"
+                : "no-scrollbar overflow-x-auto scroll-smooth"
+            )}
+            role="group"
+            aria-label="Quick filter by UK city"
+          >
             <button
-              key={c.slug}
               type="button"
-              onClick={() =>
-                updateField("city", isCityActive ? "" : c.slug)
-              }
+              onClick={() => updateField("city", "")}
               className={cn(
-                "shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
-                isCityActive
-                  ? "bg-obsidian text-aqua"
-                  : "bg-white text-obsidian ring-1 ring-border hover:bg-mint/45"
+                "shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
+                values.city === ""
+                  ? "border-obsidian bg-obsidian text-aqua"
+                  : "border-border bg-white text-obsidian hover:border-obsidian/35 hover:bg-mint/45"
               )}
             >
-              {c.name}
+              All UK
             </button>
-          );
-        })}
+            {cities.map((c) => {
+              const isCityActive = values.city === c.slug;
+              return (
+                <button
+                  key={c.slug}
+                  type="button"
+                  onClick={(e) => {
+                    if (!showAllCities) {
+                      e.currentTarget.scrollIntoView({
+                        behavior: "smooth",
+                        inline: "center",
+                        block: "nearest",
+                      });
+                    }
+                    updateField("city", isCityActive ? "" : c.slug);
+                  }}
+                  className={cn(
+                    "shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
+                    isCityActive
+                      ? "border-obsidian bg-obsidian text-aqua"
+                      : "border-border bg-white text-obsidian hover:border-obsidian/35 hover:bg-mint/45"
+                  )}
+                >
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!showAllCities ? (
+            <>
+              <button
+                type="button"
+                onClick={() => scrollRail("left")}
+                disabled={!canScrollLeft}
+                aria-label="Scroll UK cities left"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollRail("right")}
+                disabled={!canScrollRight}
+                aria-label="Scroll UK cities right"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setShowAllCities((prev) => !prev)}
+            aria-expanded={showAllCities}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer",
+              showAllCities
+                ? "border-obsidian bg-obsidian text-aqua"
+                : "border-border bg-white text-obsidian hover:border-obsidian hover:bg-canvas"
+            )}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {showAllCities ? "Compact rail" : `All ${cities.length}`}
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="rounded-[26px] border border-border-strong bg-white p-4 shadow-[0_16px_42px_-26px_rgba(5,25,25,0.16)] sm:p-6">
@@ -314,9 +435,17 @@ export function DirectoryFilters({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-muted tabular-nums">
-              Showing{" "}
-              <span className="font-bold text-obsidian">{totalResults}</span>{" "}
-              {totalResults === 1 ? "UK contractor" : "UK contractors"}
+              {isPending ? (
+                <span className="font-semibold text-brand">Updating results...</span>
+              ) : (
+                <>
+                  Showing{" "}
+                  <span className="font-bold text-obsidian">
+                    {totalResults.toLocaleString("en-GB")}
+                  </span>{" "}
+                  {totalResults === 1 ? "UK contractor" : "UK contractors"}
+                </>
+              )}
             </p>
             {values.q.trim() ? (
               <button

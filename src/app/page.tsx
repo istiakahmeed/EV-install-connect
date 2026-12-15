@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { siteConfig } from "@/config/site";
 import {
-  getAllCities,
   getAllGuides,
-  getAllInstallers,
+  getHomeDirectoryOverview,
   getSearchSuggestionsData,
   getSponsoredInstallers,
 } from "@/lib/data/repository";
@@ -23,7 +22,6 @@ import { TrustAndInstallerSplit } from "@/components/home/TrustAndInstallerSplit
 import { GuidesPreview } from "@/components/home/GuidesPreview";
 import { HomeFaq, type FaqItem } from "@/components/home/HomeFaq";
 import { InstallerCta } from "@/components/home/InstallerCta";
-import type { ChargerBrandSlug } from "@/types/installer";
 
 export const revalidate = 300;
 
@@ -66,14 +64,13 @@ const HOME_FAQS: FaqItem[] = [
 ];
 
 export default async function HomePage() {
-  const [allCities, allInstallers, sponsoredInstallers, guides] =
-    await Promise.all([
-      getAllCities(),
-      getAllInstallers(),
-      getSponsoredInstallers(),
-      getAllGuides(),
-    ]);
+  const [overview, sponsoredInstallers, guides] = await Promise.all([
+    getHomeDirectoryOverview(),
+    getSponsoredInstallers(),
+    getAllGuides(),
+  ]);
 
+  const allCities = overview.cities.map((entry) => entry.city);
   const suggestions = getSearchSuggestionsData(allCities);
   const dnoLookup = allCities.map((c) => ({
     slug: c.slug,
@@ -82,27 +79,6 @@ export default async function HomePage() {
     dnoNote: c.dnoNote,
     postcodeAreas: c.postcodeAreas,
   }));
-
-  const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
-  const cityCounts = new Map<string, number>();
-  const previewByCity = new Map<string, typeof allInstallers>();
-
-  for (const installer of allInstallers) {
-    for (const brand of installer.chargerBrands) {
-      brandCounts[brand] = (brandCounts[brand] ?? 0) + 1;
-    }
-    cityCounts.set(
-      installer.citySlug,
-      (cityCounts.get(installer.citySlug) ?? 0) + 1
-    );
-    const list = previewByCity.get(installer.citySlug) ?? [];
-    if (list.length < 4) {
-      list.push(installer);
-      previewByCity.set(installer.citySlug, list);
-    }
-  }
-
-  const previewInstallers = [...previewByCity.values()].flat();
 
   return (
     <>
@@ -119,16 +95,16 @@ export default async function HomePage() {
       <WhyWeBuiltThis />
 
       <LiveDirectoryExplorer
-        installers={previewInstallers}
-        totalInstallersCount={allInstallers.length}
-        cities={allCities.map((c) => ({
+        installers={overview.previewInstallers}
+        totalInstallersCount={overview.totalInstallersCount}
+        cities={overview.cities.map(({ city: c, installerCount }) => ({
           slug: c.slug,
           name: c.name,
           region: c.region,
           dnoName: c.dnoName,
           dnoNote: c.dnoNote,
           postcodeAreas: c.postcodeAreas,
-          count: cityCounts.get(c.slug) ?? 0,
+          count: installerCount,
         }))}
       />
 
@@ -136,7 +112,7 @@ export default async function HomePage() {
 
       <InstallationPlanner />
 
-      <BrandComparator brandCounts={brandCounts} />
+      <BrandComparator brandCounts={overview.brandCounts} />
 
       <TrustAndInstallerSplit />
 
