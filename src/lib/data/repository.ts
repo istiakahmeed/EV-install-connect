@@ -58,8 +58,8 @@ export async function getLiveInstallerSitemapEntries(): Promise<
 }
 
 /**
- * Lightweight homepage query: fetches only top 4 preview installers per city
- * (max ~100 rows instead of 5,000+), plus accurate per-city totals and brand counts via SQL.
+ * Lightweight homepage query: pure Prisma (no $queryRaw), computes per-city counts,
+ * brand counts, and top-4 preview IDs per city in one fast select, then fetches only <=100 preview cards.
  */
 export async function getHomeDirectoryOverview(): Promise<{
   cities: Array<{ city: CityLocation; installerCount: number }>;
@@ -69,64 +69,74 @@ export async function getHomeDirectoryOverview(): Promise<{
 }> {
   const prisma = await getPrisma();
 
-  const [citiesWithCounts, topIdRows, brandCountEntries] = await Promise.all([
-    getCitiesWithInstallerCounts(),
-    prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT id FROM (
-        SELECT id,
-          ROW_NUMBER() OVER (
-            PARTITION BY citySlug
-            ORDER BY certificationIndependentlyVerified DESC,
-                     companyClaimed DESC,
-                     lastUpdatedAt DESC,
-                     name ASC
-          ) AS rn
-        FROM Installer
-        WHERE isDemoRecord = 0
-      ) WHERE rn <= 4
-    `,
-    Promise.all(
-      CHARGER_BRANDS.map(async (b) => {
-        const count = await prisma.installer.count({
-          where: {
-            isDemoRecord: false,
-            chargerBrandsJson: { contains: `"${b.slug}"` },
-          },
-        });
-        return [b.slug, count] as const;
-      })
-    ),
+  const [allCities, lightweightRows] = await Promise.all([
+    getAllCities(),
+    prisma.installer.findMany({
+      where: siteConfig.isDemoMode ? {} : { isDemoRecord: false },
+      select: {
+        id: true,
+        citySlug: true,
+        chargerBrandsJson: true,
+      },
+      orderBy: [
+        { certificationIndependentlyVerified: "desc" },
+        { companyClaimed: "desc" },
+        { lastUpdatedAt: "desc" },
+        { name: "asc" },
+      ],
+    }),
   ]);
 
-  const topIds = topIdRows.map((r) => r.id);
-  const previewRows =
-    topIds.length > 0
-      ? await prisma.installer.findMany({
-          where: { id: { in: topIds } },
-          include: INSTALLER_INCLUDE,
-          orderBy: [
-            { certificationIndependentlyVerified: "desc" },
-            { companyClaimed: "desc" },
-            { lastUpdatedAt: "desc" },
-            { name: "asc" },
-          ],
-        })
-      : [];
-
-  const totalInstallersCount = citiesWithCounts.reduce(
-    (sum, item) => sum + item.installerCount,
-    0
-  );
-
+  const cityCounts = new Map<string, number>();
+  const previewIdsByCity = new Map<string, string[]>();
   const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
-  for (const [slug, count] of brandCountEntries) {
-    if (count > 0) brandCounts[slug] = count;
+
+  for (const row of lightweightRows) {
+    cityCounts.set(row.citySlug, (cityCounts.get(row.citySlug) ?? 0) + 1);
+    const ids = previewIdsByCity.get(row.citySlug) ?? [];
+    if (ids.length < 4) {
+      ids.push(row.id);
+      previewIdsByCity.set(row.citySlug, ids);
+    }
+    if (row.chargerBrandsJson && row.chargerBrandsJson !== "[]") {
+      try {
+        const parsed = JSON.parse(row.chargerBrandsJson) as ChargerBrandSlug[];
+        if (Array.isArray(parsed)) {
+          for (const b of parsed) {
+            brandCounts[b] = (brandCounts[b] ?? 0) + 1;
+          }
+        }
+      } catch {
+        // ignore malformed brand json
+      }
+    }
+  }
+
+  const topIds = [...previewIdsByCity.values()].flat();
+  // Chunk IN queries to 50 IDs so SQLite/D1 parameter limits are never exceeded
+  const previewRows = [];
+  for (let i = 0; i < topIds.length; i += 50) {
+    const chunk = topIds.slice(i, i + 50);
+    const batch = await prisma.installer.findMany({
+      where: { id: { in: chunk } },
+      include: INSTALLER_INCLUDE,
+      orderBy: [
+        { certificationIndependentlyVerified: "desc" },
+        { companyClaimed: "desc" },
+        { lastUpdatedAt: "desc" },
+        { name: "asc" },
+      ],
+    });
+    previewRows.push(...batch);
   }
 
   return {
-    cities: citiesWithCounts,
+    cities: allCities.map((city) => ({
+      city,
+      installerCount: cityCounts.get(city.slug) ?? 0,
+    })),
     previewInstallers: previewRows.map(mapInstallerRowToRecord),
-    totalInstallersCount,
+    totalInstallersCount: lightweightRows.length,
     brandCounts,
   };
 }
@@ -261,21 +271,33 @@ export async function searchInstallers(
             { name: "asc" },
           ];
 
-  const total = await prisma.installer.count({ where });
-  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-  const safePage = Math.max(1, Math.min(page, totalPages));
-  const skip = (safePage - 1) * safePageSize;
+  const safeRequestedPage = Math.max(1, page);
+  const initialSkip = (safeRequestedPage - 1) * safePageSize;
 
+  // Run count and page rows in parallel for a single D1 round-trip on normal pages
+  const [total, initialRows] = await Promise.all([
+    prisma.installer.count({ where }),
+    prisma.installer.findMany({
+      where,
+      include: INSTALLER_INCLUDE,
+      orderBy,
+      skip: initialSkip,
+      take: safePageSize,
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+  const safePage = Math.max(1, Math.min(safeRequestedPage, totalPages));
   const rows =
-    total > 0
+    safePage !== safeRequestedPage && total > 0
       ? await prisma.installer.findMany({
           where,
           include: INSTALLER_INCLUDE,
           orderBy,
-          skip,
+          skip: (safePage - 1) * safePageSize,
           take: safePageSize,
         })
-      : [];
+      : initialRows;
 
   return {
     items: rows.map(mapInstallerRowToRecord),
