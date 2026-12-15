@@ -193,17 +193,27 @@ export async function PATCH(
             segmentsJson: JSON.stringify(segments),
             servicesJson: JSON.stringify(services),
             chargerBrandsJson: JSON.stringify([]),
-            companyClaimed: true,
+            companyClaimed: !/^Public (Business|Register) Listing$/i.test(
+              existing.contactName.trim()
+            ),
             companyRegistrationChecked: false,
             certificationIndependentlyVerified: false,
-            contactDetailsConfirmed: true,
+            contactDetailsConfirmed: Boolean(
+              existing.phone?.trim() ||
+                (existing.email?.includes("@") &&
+                  !existing.email.endsWith(".local"))
+            ),
             lastVerifiedAt: null,
             registrationNote: existing.schemeRegistrationNumber
               ? `Submitted scheme reference: ${existing.schemeRegistrationNumber}`
               : "Approved via contractor onboarding queue; independent scheme check pending.",
             websiteUrl: existing.websiteUrl,
-            phoneDisplay: existing.phone,
-            emailDisplay: existing.email,
+            phoneDisplay: existing.phone?.trim() || null,
+            emailDisplay:
+              existing.email?.includes("@") &&
+              !existing.email.endsWith(".local")
+                ? existing.email.trim()
+                : null,
             openingHoursVerified: false,
             openingHoursSummary: null,
             isSponsored: false,
