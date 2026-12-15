@@ -115,6 +115,7 @@ export default async function CityLandingPage({ params }: CityPageProps) {
             <div className="flex flex-col items-start gap-3 lg:col-span-4 lg:items-end">
               <Link
                 href={`/request-a-quote?notes=${encodeURIComponent(`City hub enquiry: ${city.name} (${city.dnoName}).`)}`}
+                rel="nofollow"
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-obsidian px-6 text-sm font-bold text-white transition-colors hover:bg-forest"
               >
                 <span>Get {city.name} quotes</span>

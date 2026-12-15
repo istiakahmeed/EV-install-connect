@@ -111,6 +111,7 @@ export function InstallerCard({ installer }: { installer: InstallerRecord }) {
 
         <Link
           href={`/request-a-quote?installer=${installer.slug}`}
+          rel="nofollow"
           className="inline-flex h-9 items-center gap-1 rounded-full bg-teal px-4 text-xs font-bold text-obsidian transition-colors hover:bg-aqua"
         >
           <span>Get quote</span>

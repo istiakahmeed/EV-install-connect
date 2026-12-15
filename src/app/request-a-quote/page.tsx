@@ -4,14 +4,28 @@ import { getInstallerBySlug } from "@/lib/data/repository";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { QuoteRequestForm } from "@/components/forms/QuoteRequestForm";
 
-export const metadata: Metadata = {
-  title: "Request EV Charger Installation Quotes",
-  description:
-    "Compare installation quotes from qualified UK EV charger installers covering your postcode. Free, no-obligation enquiries for homes, landlords, and businesses.",
-  alternates: {
-    canonical: "/request-a-quote",
-  },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasParams = Boolean(
+    sp.installer || sp.installationType || sp.postcode || sp.brand || sp.notes
+  );
+
+  return {
+    title: "Request EV Charger Installation Quotes",
+    description:
+      "Compare installation quotes from qualified UK EV charger installers covering your postcode. Free, no-obligation enquiries for homes, landlords, and businesses.",
+    alternates: {
+      canonical: "/request-a-quote",
+    },
+    robots: hasParams
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
+  };
+}
 
 export default async function RequestQuotePage({
   searchParams,

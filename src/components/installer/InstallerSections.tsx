@@ -214,6 +214,7 @@ export function ContactPanel({ installer }: { installer: InstallerRecord }) {
         <div className="mt-5 space-y-2.5">
           <Link
             href={`/request-a-quote?installer=${installer.slug}`}
+            rel="nofollow"
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-obsidian px-6 text-sm font-bold text-white transition-colors hover:bg-forest"
           >
             <span>Request free quote</span>
@@ -326,6 +327,7 @@ export function ContactPanel({ installer }: { installer: InstallerRecord }) {
         <div className="mt-4">
           <Link
             href={`/for-installers?claim=${installer.slug}#claim`}
+            rel="nofollow"
             className="inline-flex h-10 w-full items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-obsidian transition-colors hover:bg-obsidian hover:text-white"
           >
             Claim this profile

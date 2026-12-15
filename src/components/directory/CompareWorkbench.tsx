@@ -916,6 +916,7 @@ export function CompareWorkbench({
                       <div className="mt-3 flex items-center gap-2">
                         <Link
                           href={`/request-a-quote?installer=${item.slug}`}
+                          rel="nofollow"
                           className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-full bg-teal px-3 text-xs font-bold text-obsidian transition-colors hover:bg-aqua"
                         >
                           <span>Get quote</span>

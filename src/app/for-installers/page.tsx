@@ -5,14 +5,26 @@ import { ButtonLink } from "@/components/ui/Button";
 import { BusinessRegistrationForm } from "@/components/forms/BusinessRegistrationForm";
 import { BusinessClaimForm } from "@/components/forms/BusinessClaimForm";
 
-export const metadata: Metadata = {
-  title: "For EV Charger Installers | List Your UK Business",
-  description:
-    "List your UK EV charger installation business on EVInstallConnect. Claim your profile, verify electrical certifications, and receive postcode-matched enquiries.",
-  alternates: {
-    canonical: "/for-installers",
-  },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasClaim = Boolean(sp.claim);
+
+  return {
+    title: "For EV Charger Installers | List Your UK Business",
+    description:
+      "List your UK EV charger installation business on EVInstallConnect. Claim your profile, verify electrical certifications, and receive postcode-matched enquiries.",
+    alternates: {
+      canonical: "/for-installers",
+    },
+    robots: hasClaim
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
+  };
+}
 
 export default async function ForInstallersPage({
   searchParams,
