@@ -48,6 +48,11 @@ import type {
   AdminSection,
   OverviewPayload,
 } from "@/components/admin/types";
+import {
+  isClientTurnstileActive,
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/forms/TurnstileWidget";
 
 function safeParseArray(raw: string): string[] {
   try {
@@ -272,6 +277,8 @@ export function AdminDashboard({
   notConfigured?: boolean;
 }) {
   const [keyInput, setKeyInput] = React.useState("");
+  const [turnstileToken, setTurnstileToken] = React.useState("");
+  const turnstileRef = React.useRef<TurnstileWidgetHandle>(null);
   const [needsAuth, setNeedsAuth] = React.useState(keyRequired);
   const [serverNotConfigured, setServerNotConfigured] =
     React.useState(notConfigured);
@@ -425,7 +432,10 @@ export function AdminDashboard({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: keyInput.trim() }),
+        body: JSON.stringify({
+          key: keyInput.trim(),
+          ...(turnstileToken ? { turnstileToken } : {}),
+        }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
@@ -446,6 +456,7 @@ export function AdminDashboard({
     } catch {
       setError("Network error while verifying admin access key.");
     } finally {
+      turnstileRef.current?.reset();
       setBusyId(null);
     }
   }
@@ -1136,9 +1147,18 @@ export function AdminDashboard({
                     />
                   </div>
                 </div>
+                <TurnstileWidget
+                  ref={turnstileRef}
+                  action="admin_login"
+                  onTokenChange={setTurnstileToken}
+                />
                 <button
                   type="submit"
-                  disabled={busyId === "login" || !keyInput.trim()}
+                  disabled={
+                    busyId === "login" ||
+                    !keyInput.trim() ||
+                    (isClientTurnstileActive && !turnstileToken)
+                  }
                   className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-obsidian px-4 text-sm font-bold text-aqua transition-colors hover:bg-forest disabled:opacity-50 cursor-pointer"
                 >
                   {busyId === "login" ? "Verifying..." : "Open Workbench"}

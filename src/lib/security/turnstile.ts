@@ -5,7 +5,8 @@ export type TurnstileAction =
   | "quote_request"
   | "business_register"
   | "business_claim"
-  | "contact_enquiry";
+  | "contact_enquiry"
+  | "admin_login";
 
 interface TurnstileSiteverifyResponse {
   success: boolean;

@@ -12,11 +12,13 @@ import {
   verifyAdminSessionToken,
 } from "@/lib/auth/admin";
 import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
 
 export const dynamic = "force-dynamic";
 
 const loginSchema = z.object({
   key: z.string().trim().min(1, "Enter your admin access key.").max(256),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function GET(request: Request) {
@@ -87,6 +89,13 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+
+  const turnstileFailure = await verifyTurnstileToken({
+    request,
+    token: parsed.data.turnstileToken,
+    expectedAction: "admin_login",
+  });
+  if (turnstileFailure) return turnstileFailure;
 
   const valid = await verifyAdminKeyCandidate(parsed.data.key);
   if (!valid) {
