@@ -13,10 +13,11 @@ export const siteConfig = {
   country: "United Kingdom",
   locale: "en_GB",
   contactEmail:
-    process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "hello@evinstallconnect.com",
+    process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() ||
+    "support@evinstallconnect.com",
   editorialEmail:
     process.env.NEXT_PUBLIC_EDITORIAL_EMAIL?.trim() ||
-    "editorial@evinstallconnect.com",
+    "support@evinstallconnect.com",
   isDemoMode,
   navigation: {
     primary: [

@@ -61,13 +61,21 @@ export default defineConfig(({ mode }) => {
           process.env.TURNSTILE_HOSTNAMES?.trim() ||
             "evinstallconnect.com,www.evinstallconnect.com,ev-install-connect.khalid100umar.workers.dev"
         ),
+        NEXT_PUBLIC_CONTACT_EMAIL: bindings.text(
+          process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() ||
+            "support@evinstallconnect.com"
+        ),
+        NEXT_PUBLIC_EDITORIAL_EMAIL: bindings.text(
+          process.env.NEXT_PUBLIC_EDITORIAL_EMAIL?.trim() ||
+            "support@evinstallconnect.com"
+        ),
         EMAIL_FROM: bindings.text(
           process.env.EMAIL_FROM?.trim() ||
             "EVInstallConnect <noreply@evinstallconnect.com>"
         ),
         ADMIN_NOTIFICATION_EMAIL: bindings.text(
           process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
-            "hello@evinstallconnect.com"
+            "support@evinstallconnect.com"
         ),
       },
     }),
