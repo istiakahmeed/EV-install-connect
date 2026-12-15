@@ -362,8 +362,7 @@ export function DirectoryFilters({
           ) : null}
         </div>
       </div>
-    </div>
-  );
+      </div>
     </div>
   );
 }
