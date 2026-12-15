@@ -221,6 +221,31 @@ export const getInstallerBySlug = cache(
   }
 );
 
+export const getInstallersBySlugs = cache(
+  async (slugs: string[]): Promise<InstallerRecord[]> => {
+    const clean = Array.from(
+      new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean))
+    ).slice(0, 3);
+    if (clean.length === 0) return [];
+
+    const prisma = await getPrisma();
+    const rows = await prisma.installer.findMany({
+      where: {
+        slug: { in: clean },
+        ...(!siteConfig.isDemoMode ? { isDemoRecord: false } : {}),
+      },
+      include: INSTALLER_LIST_INCLUDE,
+    });
+
+    const bySlug = new Map(
+      rows.map((row) => [row.slug, mapInstallerRowToRecord(row)])
+    );
+    return clean
+      .map((slug) => bySlug.get(slug))
+      .filter((item): item is InstallerRecord => Boolean(item));
+  }
+);
+
 export async function getRelatedInstallers(
   installer: InstallerRecord,
   limit = 3

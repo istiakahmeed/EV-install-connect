@@ -2,23 +2,27 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Scale, ShieldCheck, X, ArrowUpRight } from "lucide-react";
+import { ArrowRight, Scale, X } from "lucide-react";
 import type { InstallerRecord } from "@/types/installer";
-import { getBrandBySlug, getServiceBySlug } from "@/lib/data/catalog";
-import { Modal } from "@/components/ui/Modal";
-import { Button, ButtonLink } from "@/components/ui/Button";
 
-const MAX_COMPARE = 3;
-const STORAGE_KEY = "evic_compare_list_v1";
+export const MAX_COMPARE = 3;
+const STORAGE_KEY = "evic_compare_list_v2";
+const LEGACY_SESSION_KEY = "evic_compare_list_v1";
 
 interface CompareContextValue {
   items: InstallerRecord[];
+  hydrated: boolean;
+  compareHref: string;
   isSelected: (id: string) => boolean;
   toggleInstaller: (installer: InstallerRecord) => void;
+  addInstaller: (installer: InstallerRecord) => boolean;
+  replaceInstaller: (index: number, installer: InstallerRecord) => void;
+  setInstallers: (next: InstallerRecord[]) => void;
   removeInstaller: (id: string) => void;
   clearAll: () => void;
-  openModal: () => void;
+  showToast: (message: string) => void;
 }
 
 const CompareContext = React.createContext<CompareContextValue | null>(null);
@@ -31,15 +35,24 @@ export function useCompare(): CompareContextValue {
   return ctx;
 }
 
+export function buildCompareHref(items: InstallerRecord[]): string {
+  if (items.length === 0) return "/compare";
+  const slugs = items.map((item) => encodeURIComponent(item.slug)).join(",");
+  return `/compare?installers=${slugs}`;
+}
+
 export function CompareProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [items, setItems] = React.useState<InstallerRecord[]>([]);
-  const [modalOpen, setModalOpen] = React.useState(false);
+  const [hydrated, setHydrated] = React.useState(false);
   const [toast, setToast] = React.useState<string | null>(null);
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
+      const saved =
+        localStorage.getItem(STORAGE_KEY) ??
+        sessionStorage.getItem(LEGACY_SESSION_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as InstallerRecord[];
         if (Array.isArray(parsed)) {
@@ -48,16 +61,19 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // ignore storage errors
+    } finally {
+      setHydrated(true);
     }
   }, []);
 
   React.useEffect(() => {
+    if (!hydrated) return;
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
       // ignore storage errors
     }
-  }, [items]);
+  }, [items, hydrated]);
 
   const showToast = React.useCallback((message: string) => {
     setToast(message);
@@ -80,7 +96,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
         }
         if (prev.length >= MAX_COMPARE) {
           showToast(
-            `You can compare up to ${MAX_COMPARE} installers at a time. Remove one to add another.`
+            `Compare holds up to ${MAX_COMPARE} installers. Remove one to add another.`
           );
           return prev;
         }
@@ -91,28 +107,77 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const addInstaller = React.useCallback(
+    (installer: InstallerRecord) => {
+      let added = false;
+      setItems((prev) => {
+        if (prev.some((i) => i.id === installer.id)) {
+          return prev;
+        }
+        if (prev.length >= MAX_COMPARE) {
+          showToast(
+            `Compare holds up to ${MAX_COMPARE} installers. Remove or swap one first.`
+          );
+          return prev;
+        }
+        added = true;
+        showToast(`Added ${installer.name} to comparison`);
+        return [...prev, installer];
+      });
+      return added;
+    },
+    [showToast]
+  );
+
+  const replaceInstaller = React.useCallback(
+    (index: number, installer: InstallerRecord) => {
+      setItems((prev) => {
+        const withoutDuplicate = prev.filter(
+          (item, i) => item.id !== installer.id || i === index
+        );
+        const next = [...withoutDuplicate];
+        if (index >= 0 && index < next.length) {
+          next[index] = installer;
+        } else if (next.length < MAX_COMPARE) {
+          next.push(installer);
+        }
+        return next.slice(0, MAX_COMPARE);
+      });
+      showToast(`Swapped in ${installer.name}`);
+    },
+    [showToast]
+  );
+
+  const setInstallers = React.useCallback((next: InstallerRecord[]) => {
+    setItems(next.slice(0, MAX_COMPARE));
+  }, []);
+
   const removeInstaller = React.useCallback((id: string) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
   }, []);
 
   const clearAll = React.useCallback(() => {
     setItems([]);
-    setModalOpen(false);
   }, []);
 
-  const openModal = React.useCallback(() => {
-    setModalOpen(true);
-  }, []);
+  const compareHref = React.useMemo(() => buildCompareHref(items), [items]);
+  const hideDock =
+    pathname.startsWith("/compare") || pathname.startsWith("/admin");
 
   return (
     <CompareContext.Provider
       value={{
         items,
+        hydrated,
+        compareHref,
         isSelected,
         toggleInstaller,
+        addInstaller,
+        replaceInstaller,
+        setInstallers,
         removeInstaller,
         clearAll,
-        openModal,
+        showToast,
       }}
     >
       {children}
@@ -134,16 +199,16 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
         ) : null}
       </AnimatePresence>
 
-      {/* Floating Comparison Dock */}
+      {/* Floating Comparison Dock (hidden on /compare and /admin) */}
       <AnimatePresence>
-        {items.length > 0 ? (
+        {items.length > 0 && !hideDock ? (
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             role="region"
-            aria-label="Installer comparison bar"
+            aria-label="Installer comparison dock"
             className="fixed inset-x-3 bottom-4 z-40 mx-auto max-w-4xl rounded-2xl border border-teal/40 bg-obsidian/95 p-3 text-white shadow-2xl backdrop-blur-md sm:inset-x-6 sm:p-4"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -177,221 +242,22 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="rounded-lg px-2.5 py-1.5 text-xs text-white/70 hover:text-white transition-colors cursor-pointer"
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-white/70 transition-colors hover:text-white cursor-pointer"
                 >
                   Clear
                 </button>
-                <Button
-                  type="button"
-                  variant="accent"
-                  size="sm"
-                  onClick={() => setModalOpen(true)}
+                <Link
+                  href={compareHref}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-4 text-xs font-bold text-obsidian transition-colors hover:bg-aqua"
                 >
-                  Compare side by side
-                </Button>
+                  <span>Compare side by side</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
-
-      {/* Side-by-Side Comparison Modal */}
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Side-by-side installer comparison"
-        description="Compare verification status, electrical schemes, supported UK charger brands, and postcode coverage."
-        className="max-w-5xl"
-      >
-        {items.length === 0 ? (
-          <p className="text-sm text-muted">
-            Select up to 3 installers from the directory to compare them side by
-            side.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="w-40 py-3 pr-4 text-xs font-semibold text-muted">
-                    Criteria
-                  </th>
-                  {items.map((item) => (
-                    <th key={item.id} className="px-3 py-3 align-top">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <Link
-                            href={`/installers/${item.slug}`}
-                            onClick={() => setModalOpen(false)}
-                            className="font-semibold text-forest hover:text-brand"
-                          >
-                            {item.name}
-                          </Link>
-                          <p className="mt-0.5 text-xs font-normal text-muted">
-                            {item.cityName}, {item.region}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeInstaller(item.id)}
-                          aria-label={`Remove ${item.name}`}
-                          className="rounded p-1 text-muted hover:bg-tint hover:text-forest cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-border text-xs">
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    Certification verified
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-3.5">
-                      {item.verification.certificationIndependentlyVerified ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-mint/60 px-2.5 py-0.5 font-medium text-forest">
-                          <ShieldCheck
-                            className="h-3.5 w-3.5 text-brand"
-                            aria-hidden="true"
-                          />
-                          Independently verified
-                        </span>
-                      ) : (
-                        <span className="inline-flex rounded-full bg-blush px-2.5 py-0.5 font-medium text-forest">
-                          Pending / self-declared
-                        </span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    4-tier check status
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-3.5 space-y-1">
-                      {[
-                        { ok: item.verification.companyClaimed, label: "Claimed" },
-                        {
-                          ok: item.verification.companyRegistrationChecked,
-                          label: "Registration checked",
-                        },
-                        {
-                          ok: item.verification.contactDetailsConfirmed,
-                          label: "Contact confirmed",
-                        },
-                      ].map((row) => (
-                        <div
-                          key={row.label}
-                          className="flex items-center gap-1.5 text-ink/80"
-                        >
-                          <Check
-                            className={
-                              row.ok
-                                ? "h-3.5 w-3.5 text-teal"
-                                : "h-3.5 w-3.5 text-border-strong"
-                            }
-                            aria-hidden="true"
-                          />
-                          <span className={row.ok ? "text-forest" : "text-muted"}>
-                            {row.label}
-                          </span>
-                        </div>
-                      ))}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    Schemes listed
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-3.5 text-ink">
-                      {item.certifications.map((c) => c.code).join(", ") || "—"}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    Charger brands
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-3.5 text-ink">
-                      {item.chargerBrands
-                        .map((b) => getBrandBySlug(b)?.name)
-                        .filter(Boolean)
-                        .join(", ")}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    Services
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-3.5 text-ink">
-                      {item.services
-                        .map((s) => getServiceBySlug(s)?.shortName)
-                        .filter(Boolean)
-                        .join(", ")}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-3.5 pr-4 font-semibold text-forest">
-                    Postcode areas
-                  </td>
-                  {items.map((item) => (
-                    <td
-                      key={item.id}
-                      className="px-3 py-3.5 font-medium text-forest tabular-nums"
-                    >
-                      {item.postcodeAreas.join(", ")}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr>
-                  <td className="py-4 pr-4 font-semibold text-forest">
-                    Next step
-                  </td>
-                  {items.map((item) => (
-                    <td key={item.id} className="px-3 py-4">
-                      <div className="flex flex-col gap-2">
-                        <ButtonLink
-                          href={`/request-a-quote?installer=${item.slug}`}
-                          variant="primary"
-                          size="sm"
-                          onClick={() => setModalOpen(false)}
-                        >
-                          Request quote
-                        </ButtonLink>
-                        <Link
-                          href={`/installers/${item.slug}`}
-                          onClick={() => setModalOpen(false)}
-                          className="inline-flex items-center justify-center gap-1 text-xs font-medium text-brand hover:text-forest"
-                        >
-                          Full profile
-                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Modal>
     </CompareContext.Provider>
   );
 }

@@ -28,6 +28,7 @@ export const siteConfig = {
     ],
     footerDirectory: [
       { label: "Browse all installers", href: "/installers" },
+      { label: "Compare installers side by side", href: "/compare" },
       { label: "London installers", href: "/ev-charger-installers/london" },
       { label: "Manchester installers", href: "/ev-charger-installers/manchester" },
       { label: "Birmingham installers", href: "/ev-charger-installers/birmingham" },

@@ -3,6 +3,7 @@ import { siteConfig } from "@/config/site";
 import { BrandWordmark } from "@/components/ui/BrandLogo";
 import { ButtonLink } from "@/components/ui/Button";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
+import { HeaderComparePill } from "@/components/layout/HeaderComparePill";
 
 export function Header() {
   return (
@@ -32,6 +33,7 @@ export function Header() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
+          <HeaderComparePill />
           <Link
             href="/for-installers#register"
             className="text-sm font-medium text-muted transition-colors hover:text-forest"
