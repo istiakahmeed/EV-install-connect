@@ -13,6 +13,8 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { HomeFaq } from "@/components/home/HomeFaq";
 
+export const revalidate = 3600;
+
 interface GuideDetailProps {
   params: Promise<{ slug: string }>;
 }

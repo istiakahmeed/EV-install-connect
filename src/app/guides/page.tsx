@@ -6,6 +6,8 @@ import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { GuidesCatalog } from "@/components/guides/GuidesCatalog";
 import { ButtonLink } from "@/components/ui/Button";
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "UK EV Charger Installation Guides, Costs, Tariffs & Standards",
   description:

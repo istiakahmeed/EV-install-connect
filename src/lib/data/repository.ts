@@ -58,8 +58,8 @@ export async function getLiveInstallerSitemapEntries(): Promise<
 }
 
 /**
- * Lightweight homepage query: pure Prisma (no $queryRaw), computes per-city counts,
- * brand counts, and top-4 preview IDs per city in one fast select, then fetches only <=100 preview cards.
+ * Ultra-fast homepage query: uses SQL GROUP BY + window function + single SQL brand aggregation
+ * + parallel 35-ID chunks (staying well under D1's 100 bind-param limit) — reads ~100 rows instead of 5,600+.
  */
 export async function getHomeDirectoryOverview(): Promise<{
   cities: Array<{ city: CityLocation; installerCount: number }>;
@@ -69,65 +69,119 @@ export async function getHomeDirectoryOverview(): Promise<{
 }> {
   const prisma = await getPrisma();
 
-  const [allCities, lightweightRows] = await Promise.all([
+  const [allCities, cityGroupRows, topIdRows, brandSumRows] = await Promise.all([
     getAllCities(),
-    prisma.installer.findMany({
+    prisma.installer.groupBy({
+      by: ["citySlug"],
       where: siteConfig.isDemoMode ? {} : { isDemoRecord: false },
-      select: {
-        id: true,
-        citySlug: true,
-        chargerBrandsJson: true,
-      },
-      orderBy: [
-        { certificationIndependentlyVerified: "desc" },
-        { companyClaimed: "desc" },
-        { lastUpdatedAt: "desc" },
-        { name: "asc" },
-      ],
+      _count: { _all: true },
     }),
+    siteConfig.isDemoMode
+      ? prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM (
+            SELECT id,
+              ROW_NUMBER() OVER (
+                PARTITION BY citySlug
+                ORDER BY certificationIndependentlyVerified DESC,
+                         companyClaimed DESC,
+                         lastUpdatedAt DESC,
+                         name ASC
+              ) AS rn
+            FROM Installer
+          ) WHERE rn <= 4
+        `
+      : prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM (
+            SELECT id,
+              ROW_NUMBER() OVER (
+                PARTITION BY citySlug
+                ORDER BY certificationIndependentlyVerified DESC,
+                         companyClaimed DESC,
+                         lastUpdatedAt DESC,
+                         name ASC
+              ) AS rn
+            FROM Installer
+            WHERE isDemoRecord = 0
+          ) WHERE rn <= 4
+        `,
+    prisma.$queryRaw<
+      Array<{
+        ohme: number;
+        hypervolt: number;
+        zappi: number;
+        podpoint: number;
+        andersen: number;
+        easee: number;
+        zaptec: number;
+        rolec: number;
+      }>
+    >`
+      SELECT
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"ohme"%' THEN 1 ELSE 0 END) AS ohme,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"hypervolt"%' THEN 1 ELSE 0 END) AS hypervolt,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"myenergi-zappi"%' THEN 1 ELSE 0 END) AS zappi,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"pod-point"%' THEN 1 ELSE 0 END) AS podpoint,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"andersen"%' THEN 1 ELSE 0 END) AS andersen,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"easee"%' THEN 1 ELSE 0 END) AS easee,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"zaptec"%' THEN 1 ELSE 0 END) AS zaptec,
+        SUM(CASE WHEN chargerBrandsJson LIKE '%"rolec"%' THEN 1 ELSE 0 END) AS rolec
+      FROM Installer
+      WHERE isDemoRecord = 0
+    `,
   ]);
 
   const cityCounts = new Map<string, number>();
-  const previewIdsByCity = new Map<string, string[]>();
-  const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
-
-  for (const row of lightweightRows) {
-    cityCounts.set(row.citySlug, (cityCounts.get(row.citySlug) ?? 0) + 1);
-    const ids = previewIdsByCity.get(row.citySlug) ?? [];
-    if (ids.length < 4) {
-      ids.push(row.id);
-      previewIdsByCity.set(row.citySlug, ids);
-    }
-    if (row.chargerBrandsJson && row.chargerBrandsJson !== "[]") {
-      try {
-        const parsed = JSON.parse(row.chargerBrandsJson) as ChargerBrandSlug[];
-        if (Array.isArray(parsed)) {
-          for (const b of parsed) {
-            brandCounts[b] = (brandCounts[b] ?? 0) + 1;
-          }
-        }
-      } catch {
-        // ignore malformed brand json
-      }
-    }
+  let totalInstallersCount = 0;
+  for (const g of cityGroupRows) {
+    cityCounts.set(g.citySlug, g._count._all);
+    totalInstallersCount += g._count._all;
   }
 
-  const topIds = [...previewIdsByCity.values()].flat();
-  // Chunk IN queries to 50 IDs so SQLite/D1 parameter limits are never exceeded
-  const previewRows = [];
-  for (let i = 0; i < topIds.length; i += 50) {
-    const chunk = topIds.slice(i, i + 50);
-    const batch = await prisma.installer.findMany({
-      where: { id: { in: chunk } },
-      include: INSTALLER_INCLUDE,
-      orderBy: [
-        { certificationIndependentlyVerified: "desc" },
-        { companyClaimed: "desc" },
-        { lastUpdatedAt: "desc" },
-        { name: "asc" },
-      ],
-    });
-    previewRows.push(...batch);
+  // Parallel 35-ID chunks so D1 never exceeds SQLITE_MAX_VARIABLE_NUMBER (100)
+  const topIds = topIdRows.map((r) => r.id);
+  const idChunks: string[][] = [];
+  for (let i = 0; i < topIds.length; i += 35) {
+    idChunks.push(topIds.slice(i, i + 35));
+  }
+
+  const chunkedResults = await Promise.all(
+    idChunks.map((chunk) =>
+      prisma.installer.findMany({
+        where: { id: { in: chunk } },
+        include: { certifications: true, reviews: { take: 0 } },
+        orderBy: [
+          { certificationIndependentlyVerified: "desc" },
+          { companyClaimed: "desc" },
+          { lastUpdatedAt: "desc" },
+          { name: "asc" },
+        ],
+      })
+    )
+  );
+
+  // Strip verbose prose fields not rendered in homepage preview rows to cut HTML payload size
+  const previewInstallers = chunkedResults.flat().map((row) => {
+    const rec = mapInstallerRowToRecord(row);
+    return {
+      ...rec,
+      description: "",
+      registrationNote: "",
+      serviceAreas: [],
+      reviews: [],
+    };
+  });
+
+  const b = brandSumRows[0];
+  const brandCounts: Partial<Record<ChargerBrandSlug, number>> = {};
+  if (b) {
+    if (Number(b.ohme) > 0) brandCounts["ohme"] = Number(b.ohme);
+    if (Number(b.hypervolt) > 0) brandCounts["hypervolt"] = Number(b.hypervolt);
+    if (Number(b.zappi) > 0) brandCounts["myenergi-zappi"] = Number(b.zappi);
+    if (Number(b.podpoint) > 0) brandCounts["pod-point"] = Number(b.podpoint);
+    if (Number(b.andersen) > 0) brandCounts["andersen"] = Number(b.andersen);
+    if (Number(b.easee) > 0) brandCounts["easee"] = Number(b.easee);
+    if (Number(b.zaptec) > 0) brandCounts["zaptec"] = Number(b.zaptec);
+    if (Number(b.rolec) > 0) brandCounts["rolec"] = Number(b.rolec);
   }
 
   return {
@@ -135,8 +189,8 @@ export async function getHomeDirectoryOverview(): Promise<{
       city,
       installerCount: cityCounts.get(city.slug) ?? 0,
     })),
-    previewInstallers: previewRows.map(mapInstallerRowToRecord),
-    totalInstallersCount: lightweightRows.length,
+    previewInstallers,
+    totalInstallersCount,
     brandCounts,
   };
 }

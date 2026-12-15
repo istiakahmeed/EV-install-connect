@@ -5,9 +5,10 @@ import { ArrowUpRight, Check, Zap } from "lucide-react";
 import {
   getAllCities,
   getCityBySlug,
-  getInstallersForCity,
   isCityIndexable,
+  searchInstallers,
 } from "@/lib/data/repository";
+import type { BusinessSegment, ServiceCategorySlug } from "@/types/installer";
 import { buildFaqJsonLd } from "@/lib/seo/jsonld";
 import { formatIsoDateUk } from "@/lib/utils/postcode";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -19,6 +20,11 @@ export const revalidate = 300;
 
 interface CityPageProps {
   params: Promise<{ city: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function getSingleParam(val: string | string[] | undefined): string {
+  return Array.isArray(val) ? (val[0] ?? "") : (val ?? "");
 }
 
 export async function generateStaticParams() {
@@ -59,15 +65,34 @@ export async function generateMetadata({
   };
 }
 
-export default async function CityLandingPage({ params }: CityPageProps) {
-  const { city: slug } = await params;
+export default async function CityLandingPage({
+  params,
+  searchParams,
+}: CityPageProps) {
+  const [{ city: slug }, sp] = await Promise.all([
+    params,
+    searchParams ?? Promise.resolve<Record<string, string | string[] | undefined>>({}),
+  ]);
   const city = await getCityBySlug(slug);
   if (!city) {
     notFound();
   }
 
-  const [installers, allCities] = await Promise.all([
-    getInstallersForCity(city.slug),
+  const service = getSingleParam(sp.service) as ServiceCategorySlug | "";
+  const segment = getSingleParam(sp.segment) as BusinessSegment | "";
+  const page = Math.max(
+    1,
+    Number.parseInt(getSingleParam(sp.page) || "1", 10) || 1
+  );
+
+  const [searchResult, allCities] = await Promise.all([
+    searchInstallers({
+      city: city.slug,
+      service,
+      segment,
+      page,
+      pageSize: 12,
+    }),
     getAllCities(),
   ]);
 
@@ -139,12 +164,21 @@ export default async function CityLandingPage({ params }: CityPageProps) {
               Contractors covering {city.name}
             </h2>
             <p className="text-xs font-bold text-muted tabular-nums">
-              {installers.length}{" "}
-              {installers.length === 1 ? "contractor" : "contractors"} listed
+              {searchResult.total.toLocaleString("en-GB")}{" "}
+              {searchResult.total === 1 ? "contractor" : "contractors"} listed
             </p>
           </div>
 
-          <CityInstallersList cityName={city.name} installers={installers} />
+          <CityInstallersList
+            citySlug={city.slug}
+            cityName={city.name}
+            installers={searchResult.items}
+            total={searchResult.total}
+            currentPage={searchResult.page}
+            totalPages={searchResult.totalPages}
+            selectedService={service}
+            selectedSegment={segment}
+          />
         </div>
       </div>
 
