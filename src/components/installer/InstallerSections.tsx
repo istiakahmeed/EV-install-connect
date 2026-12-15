@@ -48,22 +48,24 @@ export function ServicesList({ installer }: { installer: InstallerRecord }) {
         </ul>
       </section>
 
-      <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
-        <h2 className="text-xl font-bold tracking-tight text-obsidian">
-          Supported EV charger brands
-        </h2>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {brands.map((brand) => (
-            <Link
-              key={brand.slug}
-              href={`/installers?brand=${brand.slug}`}
-              className="rounded-full bg-mint/65 px-4 py-1.5 text-xs font-bold text-obsidian transition-colors hover:bg-mint"
-            >
-              {brand.name}
-            </Link>
-          ))}
-        </div>
-      </section>
+      {brands.length > 0 ? (
+        <section className="rounded-[24px] border border-border bg-white p-6 sm:p-8">
+          <h2 className="text-xl font-bold tracking-tight text-obsidian">
+            Supported EV charger brands
+          </h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {brands.map((brand) => (
+              <Link
+                key={brand.slug}
+                href={`/installers?brand=${brand.slug}`}
+                className="rounded-full bg-mint/65 px-4 py-1.5 text-xs font-bold text-obsidian transition-colors hover:bg-mint"
+              >
+                {brand.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -94,44 +96,57 @@ export function CertificationsSection({
         <h3 className="text-sm font-bold text-obsidian">
           Electrical registers &amp; authorisations
         </h3>
-        <ul className="mt-3 space-y-2.5">
-          {installer.certifications.map((cert) => {
-            const verified = cert.verificationState === "independently_verified";
-            return (
-              <li
-                key={`${cert.code}-${cert.label}`}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-canvas px-4 py-3.5 text-sm"
-              >
-                <div className="flex items-start gap-3">
-                  {verified ? (
-                    <ShieldCheck
-                      className="mt-0.5 h-4 w-4 shrink-0 text-teal"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <ShieldAlert
-                      className="mt-0.5 h-4 w-4 shrink-0 text-muted"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <div>
-                    <p className="font-bold text-obsidian">{cert.label}</p>
-                    <p className="text-xs text-muted">{cert.issuingBody}</p>
-                  </div>
-                </div>
-                <span
-                  className={
-                    verified
-                      ? "rounded-full bg-mint px-3 py-1 text-xs font-bold text-obsidian"
-                      : "rounded-full bg-blush px-3 py-1 text-xs font-bold text-obsidian"
-                  }
+        {installer.certifications.length === 0 ? (
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            No electrical scheme registrations are recorded on this profile yet.
+            Confirm current competent person scheme membership directly with the
+            contractor before booking.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2.5">
+            {installer.certifications.map((cert) => {
+              const verified = cert.verificationState === "independently_verified";
+              const pending = cert.verificationState === "pending_review";
+              return (
+                <li
+                  key={`${cert.code}-${cert.label}`}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-canvas px-4 py-3.5 text-sm"
                 >
-                  {verified ? "Register verified" : "Self-declared"}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="flex items-start gap-3">
+                    {verified ? (
+                      <ShieldCheck
+                        className="mt-0.5 h-4 w-4 shrink-0 text-teal"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ShieldAlert
+                        className="mt-0.5 h-4 w-4 shrink-0 text-muted"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div>
+                      <p className="font-bold text-obsidian">{cert.label}</p>
+                      <p className="text-xs text-muted">{cert.issuingBody}</p>
+                    </div>
+                  </div>
+                  <span
+                    className={
+                      verified
+                        ? "rounded-full bg-mint px-3 py-1 text-xs font-bold text-obsidian"
+                        : "rounded-full bg-blush px-3 py-1 text-xs font-bold text-obsidian"
+                    }
+                  >
+                    {verified
+                      ? "Register verified"
+                      : pending
+                        ? "Pending review"
+                        : "Self-declared"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-muted">
@@ -237,6 +252,34 @@ export function ContactPanel({ installer }: { installer: InstallerRecord }) {
               </dd>
             </div>
           ) : null}
+          {installer.contact.phoneDisplay ? (
+            <div>
+              <dt className="text-xs font-semibold text-obsidian/65">
+                Telephone
+              </dt>
+              <dd>
+                <a
+                  href={`tel:${installer.contact.phoneDisplay.replace(/[^0-9+]/g, "")}`}
+                  className="font-bold text-obsidian underline underline-offset-4 tabular-nums"
+                >
+                  {installer.contact.phoneDisplay}
+                </a>
+              </dd>
+            </div>
+          ) : null}
+          {installer.contact.emailDisplay ? (
+            <div>
+              <dt className="text-xs font-semibold text-obsidian/65">Email</dt>
+              <dd>
+                <a
+                  href={`mailto:${installer.contact.emailDisplay}`}
+                  className="break-all font-bold text-obsidian underline underline-offset-4"
+                >
+                  {installer.contact.emailDisplay}
+                </a>
+              </dd>
+            </div>
+          ) : null}
           {installer.contact.websiteUrl ? (
             <div>
               <dt className="text-xs font-semibold text-obsidian/65">
@@ -253,17 +296,21 @@ export function ContactPanel({ installer }: { installer: InstallerRecord }) {
                 </a>
               </dd>
             </div>
-          ) : (
+          ) : null}
+          {!installer.contact.websiteUrl &&
+          !installer.contact.phoneDisplay &&
+          !installer.contact.emailDisplay ? (
             <div>
               <dt className="text-xs font-semibold text-obsidian/65">
                 Direct contact
               </dt>
               <dd className="text-xs text-obsidian/75">
-                Demonstration record — live verified profiles display confirmed
-                business contact channels.
+                {installer.isDemoRecord
+                  ? "Demonstration record — live verified profiles display confirmed business contact channels."
+                  : "Use the quote request button above to contact this installer directly."}
               </dd>
             </div>
-          )}
+          ) : null}
         </dl>
       </div>
 

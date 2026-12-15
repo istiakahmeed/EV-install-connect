@@ -73,7 +73,7 @@ export function BrandComparator({
             </h2>
           </div>
           <Link
-            href="/guides/how-to-choose-an-ev-charger-for-your-home"
+            href="/guides/how-to-choose-a-home-ev-charger"
             className="inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 hover:text-brand"
           >
             <span>Read charger buyer&rsquo;s guide</span>

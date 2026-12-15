@@ -7,7 +7,7 @@ import {
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 
 export const metadata: Metadata = {
-  title: "Admin Operations Console | EVInstallConnect",
+  title: "Admin Operations Console",
   description:
     "Manage UK EV charger quote requests, business registration applications, ownership claims, and verification records.",
   robots: {

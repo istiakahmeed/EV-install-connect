@@ -1,20 +1,29 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
+const LOCAL_PLACEHOLDER_D1_ID = "11111111-1111-4111-8111-111111111111";
+const PRODUCTION_D1_ID = "10b5a9b8-3c4f-4f41-9e40-96d0f454cf36";
+const PRODUCTION_TURNSTILE_SITE_KEY = "0x4AAAAAAGw3O_EK-DADgLqi";
+
 export default defineConfig(({ mode }) => {
   const isProduction = mode === "production";
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || undefined;
   const databaseName =
-    process.env.CLOUDFLARE_D1_DATABASE_NAME ?? "ev-install-connect-db";
+    process.env.CLOUDFLARE_D1_DATABASE_NAME?.trim() || "ev-install-connect-db";
+  const configuredDatabaseId = process.env.CLOUDFLARE_D1_DATABASE_ID?.trim();
   const databaseId =
-    process.env.CLOUDFLARE_D1_DATABASE_ID ||
-    "11111111-1111-4111-8111-111111111111";
+    configuredDatabaseId ||
+    (isProduction ? PRODUCTION_D1_ID : LOCAL_PLACEHOLDER_D1_ID);
 
   return {
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID || undefined,
+    accountId,
     worker: defineWorker({
       name: isProduction ? "ev-install-connect" : "ev-install-connect-dev",
       entrypoint: "vinext/server/fetch-handler",
       compatibilityDate: "2026-12-08",
       compatibilityFlags: ["nodejs_compat"],
+      domains: isProduction
+        ? ["evinstallconnect.com", "www.evinstallconnect.com"]
+        : [],
       observability: {
         enabled: true,
         logs: {
@@ -36,6 +45,29 @@ export default defineConfig(({ mode }) => {
           name: databaseName,
           ...(databaseId ? { id: databaseId } : {}),
         }),
+        NEXT_PUBLIC_SITE_URL: bindings.text(
+          process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+            "https://evinstallconnect.com"
+        ),
+        NEXT_PUBLIC_DEMO_MODE: bindings.text(
+          process.env.NEXT_PUBLIC_DEMO_MODE?.trim() || "false"
+        ),
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: bindings.text(
+          process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+            (isProduction ? PRODUCTION_TURNSTILE_SITE_KEY : "")
+        ),
+        TURNSTILE_HOSTNAMES: bindings.text(
+          process.env.TURNSTILE_HOSTNAMES?.trim() ||
+            "evinstallconnect.com,www.evinstallconnect.com,ev-install-connect.khalid100umar.workers.dev"
+        ),
+        EMAIL_FROM: bindings.text(
+          process.env.EMAIL_FROM?.trim() ||
+            "EVInstallConnect <noreply@evinstallconnect.com>"
+        ),
+        ADMIN_NOTIFICATION_EMAIL: bindings.text(
+          process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
+            "hello@evinstallconnect.com"
+        ),
       },
     }),
   };

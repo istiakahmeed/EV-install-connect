@@ -60,7 +60,9 @@ export function mapInstallerRowToRecord(
     verificationState:
       cert.verificationState === "independently_verified"
         ? "independently_verified"
-        : "self_declared",
+        : cert.verificationState === "pending_review"
+          ? "pending_review"
+          : "self_declared",
     verifiedAt: cert.verifiedAt ?? undefined,
   }));
 

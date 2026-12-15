@@ -9,6 +9,7 @@ import {
 import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { dispatchQuoteNotifications } from "@/lib/notifications/mailer";
+import { generateReferenceId } from "@/lib/utils/ids";
 
 const DUPLICATE_WINDOW_MS = 15 * 60 * 1000;
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     const data = parsed.data;
 
     // Silent honeypot rejection
-    if (data.companyWebsiteHp) {
+    if (data.companyWebsiteHp?.trim()) {
       return NextResponse.json({
         ok: true,
         referenceId: "EVQ-RECEIVED",
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
       preferredInstallerSlug: data.preferredInstallerSlug,
     });
 
-    const referenceId = `EVQ-${Date.now().toString(36).toUpperCase()}`;
+    const referenceId = generateReferenceId("EVQ");
 
     const created = await prisma.quoteRequest.create({
       data: {

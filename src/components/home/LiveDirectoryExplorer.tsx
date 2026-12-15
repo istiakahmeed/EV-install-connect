@@ -70,7 +70,11 @@ export function LiveDirectoryExplorer({
             href="/installers"
             className="inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 transition-colors hover:text-brand"
           >
-            <span>Open full {installers.length}-installer directory</span>
+            <span>
+              {installers.length > 0
+                ? `Open full ${installers.length}-installer directory`
+                : "Open UK installer directory"}
+            </span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -203,6 +207,32 @@ export function LiveDirectoryExplorer({
                   </span>
                 </div>
 
+                {cityInstallers.length === 0 ? (
+                  <div className="py-10 text-center">
+                    <p className="text-base font-bold text-obsidian">
+                      Onboarding verified {activeCity.name} installers
+                    </p>
+                    <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-muted">
+                      Submit a quote request for your {activeCity.name} postcode
+                      and our team will check coverage, or register your UK
+                      electrical business for a free listing.
+                    </p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                      <Link
+                        href={`/request-a-quote?notes=${encodeURIComponent(`Location: ${activeCity.name} (${activeCity.dnoName}).`)}`}
+                        className="inline-flex h-10 items-center rounded-full bg-obsidian px-4 text-xs font-bold text-white transition-colors hover:bg-forest"
+                      >
+                        Request {activeCity.name} quotes
+                      </Link>
+                      <Link
+                        href="/for-installers#register"
+                        className="inline-flex h-10 items-center rounded-full border border-border-strong bg-white px-4 text-xs font-bold text-obsidian transition-colors hover:border-obsidian"
+                      >
+                        List your business
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
                 <ul className="divide-y divide-border">
                   {cityInstallers.map((installer) => {
                     const verified =
@@ -250,15 +280,19 @@ export function LiveDirectoryExplorer({
                                   />
                                   {schemes || "Verified"}
                                 </span>
-                              ) : (
+                              ) : installer.verification.companyClaimed ? (
                                 <span className="rounded-full bg-blush px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
                                   Claimed
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-muted ring-1 ring-border">
+                                  Unclaimed
                                 </span>
                               )}
                             </div>
 
                             <p className="mt-1 truncate text-xs text-muted">
-                              {brands} &middot; Postcodes{" "}
+                              {brands ? <>{brands} &middot; </> : null}Postcodes{" "}
                               <span className="font-semibold text-obsidian/75 tabular-nums">
                                 {installer.postcodeAreas.slice(0, 4).join(", ")}
                               </span>
@@ -284,6 +318,7 @@ export function LiveDirectoryExplorer({
                     );
                   })}
                 </ul>
+                )}
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs">

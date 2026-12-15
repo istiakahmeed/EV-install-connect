@@ -155,7 +155,12 @@ export function extractCookieValue(
     if (idx === -1) continue;
     const key = pair.slice(0, idx).trim();
     if (key === name) {
-      return decodeURIComponent(pair.slice(idx + 1).trim());
+      const rawValue = pair.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return null;
+      }
     }
   }
   return null;

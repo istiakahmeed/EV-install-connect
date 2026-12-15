@@ -4,6 +4,7 @@ import { z } from "zod";
 import { verifyAdminAccess } from "@/lib/auth/admin";
 import { getPrisma } from "@/lib/db/prisma";
 import { parseJsonBody } from "@/lib/security/rate-limit";
+import { generateReferenceId } from "@/lib/utils/ids";
 
 const reviewRegistrationSchema = z.object({
   status: z.enum(["approved", "rejected", "pending"]),
@@ -69,28 +70,45 @@ export async function PATCH(
 
     if (parsed.data.status === "approved" && !approvedInstallerSlug) {
       const cities = await prisma.city.findMany();
-      const matchedCity =
-        cities.find(
-          (c) =>
-            c.name.toLowerCase() === existing.city.trim().toLowerCase() ||
-            c.slug === existing.city.trim().toLowerCase()
-        ) ?? cities[0];
+      const submittedPostcodes = existing.postcodeAreas
+        .split(/[,;\s]+/)
+        .map((p) => p.trim().toUpperCase())
+        .filter(Boolean);
 
-      if (matchedCity) {
-        revalidatedCitySlug = matchedCity.slug;
+      const matchedByCity = cities.find(
+        (c) =>
+          c.name.toLowerCase() === existing.city.trim().toLowerCase() ||
+          c.slug === existing.city.trim().toLowerCase()
+      );
+
+      const matchedByPostcode =
+        !matchedByCity && submittedPostcodes.length > 0
+          ? cities.find((c) => {
+              try {
+                const areas = JSON.parse(c.postcodeAreasJson) as string[];
+                return areas.some((a) =>
+                  submittedPostcodes.includes(a.toUpperCase())
+                );
+              } catch {
+                return false;
+              }
+            })
+          : undefined;
+
+      const hubCity = matchedByCity ?? matchedByPostcode ?? cities[0];
+
+      if (hubCity) {
+        revalidatedCitySlug = hubCity.slug;
         const baseSlug = toSlug(existing.companyName) || `installer-${Date.now()}`;
         const existingSlug = await prisma.installer.findUnique({
           where: { slug: baseSlug },
           select: { id: true },
         });
         const finalSlug = existingSlug
-          ? `${baseSlug}-${Date.now().toString(36).slice(-4)}`
+          ? `${baseSlug}-${generateReferenceId("X").slice(-6).toLowerCase()}`
           : baseSlug;
 
-        const postcodeAreas = existing.postcodeAreas
-          .split(/[,;\s]+/)
-          .map((p) => p.trim().toUpperCase())
-          .filter(Boolean);
+        const postcodeAreas = submittedPostcodes;
 
         const segments =
           existing.segments === "both"
@@ -108,7 +126,7 @@ export async function PATCH(
               ];
 
         const today = new Date().toISOString().slice(0, 10);
-        const installerId = `inst-${Date.now().toString(36)}`;
+        const installerId = generateReferenceId("inst").toLowerCase();
 
         const certsToCreate: Array<{
           code: string;
@@ -141,6 +159,15 @@ export async function PATCH(
           });
         }
 
+        const displayCityName = matchedByCity
+          ? matchedByCity.name
+          : existing.city.trim();
+        const displayRegion = matchedByCity
+          ? matchedByCity.region
+          : matchedByPostcode
+            ? matchedByPostcode.region
+            : "United Kingdom";
+
         await prisma.installer.create({
           data: {
             id: installerId,
@@ -148,20 +175,24 @@ export async function PATCH(
             name: existing.companyName,
             isDemoRecord: false,
             monogram: toMonogram(existing.companyName),
-            shortDescription: `UK EV charger installation contractor based in ${existing.city}, covering ${postcodeAreas.join(", ") || matchedCity.name}.`,
-            description: `${existing.companyName} applied through EVInstallConnect and was approved for directory publication. Electrical scheme memberships can be independently verified from the admin console.`,
-            citySlug: matchedCity.slug,
-            cityName: matchedCity.name,
-            region: matchedCity.region,
+            shortDescription: `UK EV charger installation contractor based in ${displayCityName}, covering ${postcodeAreas.join(", ") || displayCityName}.`,
+            description: `${existing.companyName} applied through EVInstallConnect and was approved for directory publication. Electrical scheme memberships and supported charger brands are confirmed via the verification workflow.`,
+            citySlug: hubCity.slug,
+            cityName: displayCityName,
+            region: displayRegion,
             postcodeAreasJson: JSON.stringify(
               postcodeAreas.length > 0
                 ? postcodeAreas
-                : [matchedCity.name.slice(0, 2).toUpperCase()]
+                : [displayCityName.slice(0, 2).toUpperCase()]
             ),
-            serviceAreasJson: JSON.stringify([existing.city, matchedCity.region]),
+            serviceAreasJson: JSON.stringify(
+              displayCityName === displayRegion
+                ? [displayCityName]
+                : [displayCityName, displayRegion]
+            ),
             segmentsJson: JSON.stringify(segments),
             servicesJson: JSON.stringify(services),
-            chargerBrandsJson: JSON.stringify(["ohme", "hypervolt", "myenergi-zappi"]),
+            chargerBrandsJson: JSON.stringify([]),
             companyClaimed: true,
             companyRegistrationChecked: false,
             certificationIndependentlyVerified: false,

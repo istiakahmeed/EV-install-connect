@@ -30,7 +30,7 @@ export interface CertificationItem {
   code: "OZEV" | "NICEIC" | "NAPIT" | "ECA" | "SELECT" | "TRUSTMARK" | "BS7671";
   label: string;
   issuingBody: string;
-  verificationState: "independently_verified" | "self_declared";
+  verificationState: "independently_verified" | "self_declared" | "pending_review";
   verifiedAt?: string;
 }
 

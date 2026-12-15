@@ -5,7 +5,7 @@ import type { InstallerRecord, ServiceCategorySlug } from "@/types/installer";
 import { SERVICE_CATEGORIES } from "@/lib/data/catalog";
 import { InstallerCard } from "@/components/directory/InstallerCard";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/utils/cn";
 
 export function CityInstallersList({
@@ -38,6 +38,29 @@ export function CityInstallersList({
       return true;
     });
   }, [installers, selectedService, segment]);
+
+  if (installers.length === 0) {
+    return (
+      <EmptyState
+        title={`Onboarding local EV charger installers in ${cityName}`}
+        description={`We are currently verifying electrical contractors covering ${cityName}. Request a quote and our team will check coverage for your postcode, or list your UK electrical business for free.`}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            <ButtonLink
+              href={`/request-a-quote?notes=${encodeURIComponent(`City hub enquiry: ${cityName}.`)}`}
+              variant="primary"
+              size="sm"
+            >
+              Request {cityName} quotes
+            </ButtonLink>
+            <ButtonLink href="/for-installers#register" variant="outline" size="sm">
+              List your business
+            </ButtonLink>
+          </div>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

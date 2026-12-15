@@ -13,7 +13,7 @@ function main() {
 
   for (const city of UK_CITIES) {
     lines.push(
-      `INSERT OR REPLACE INTO "City" (` +
+      `INSERT INTO "City" (` +
         `"slug","name","region","country","postcodeAreasJson","dnoName","dnoNote","h1","metaTitle","metaDescription","intro","localConsiderationsJson","customerGuidanceJson","nearbyCitySlugsJson","faqsJson","minInstallersForIndex","lastReviewedAt","createdAt","updatedAt"` +
         `) VALUES (` +
         [
@@ -37,7 +37,8 @@ function main() {
           sqlStr(nowIso),
           sqlStr(nowIso),
         ].join(", ") +
-        `);`
+        `) ON CONFLICT("slug") DO UPDATE SET ` +
+        `"name"=excluded."name","region"=excluded."region","country"=excluded."country","postcodeAreasJson"=excluded."postcodeAreasJson","dnoName"=excluded."dnoName","dnoNote"=excluded."dnoNote","h1"=excluded."h1","metaTitle"=excluded."metaTitle","metaDescription"=excluded."metaDescription","intro"=excluded."intro","localConsiderationsJson"=excluded."localConsiderationsJson","customerGuidanceJson"=excluded."customerGuidanceJson","nearbyCitySlugsJson"=excluded."nearbyCitySlugsJson","faqsJson"=excluded."faqsJson","minInstallersForIndex"=excluded."minInstallersForIndex","lastReviewedAt"=excluded."lastReviewedAt","updatedAt"=excluded."updatedAt";`
     );
   }
 

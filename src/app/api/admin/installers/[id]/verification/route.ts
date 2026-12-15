@@ -59,18 +59,6 @@ export async function PATCH(
       parsed.data.certificationIndependentlyVerified ??
       existing.certificationIndependentlyVerified;
 
-    const updated = await prisma.installer.update({
-      where: { id },
-      data: {
-        ...parsed.data,
-        lastUpdatedAt: today,
-        lastVerifiedAt: nextCertVerified
-          ? existing.lastVerifiedAt ?? today
-          : null,
-      },
-      include: { certifications: true },
-    });
-
     if (parsed.data.certificationIndependentlyVerified !== undefined) {
       await prisma.certification.updateMany({
         where: { installerId: id },
@@ -84,6 +72,18 @@ export async function PATCH(
         },
       });
     }
+
+    const updated = await prisma.installer.update({
+      where: { id },
+      data: {
+        ...parsed.data,
+        lastUpdatedAt: today,
+        lastVerifiedAt: nextCertVerified
+          ? existing.lastVerifiedAt ?? today
+          : null,
+      },
+      include: { certifications: true },
+    });
 
     revalidatePath("/");
     revalidatePath("/installers");

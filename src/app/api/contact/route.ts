@@ -4,6 +4,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { dispatchAdminAlert } from "@/lib/notifications/mailer";
+import { generateReferenceId } from "@/lib/utils/ids";
 
 const TOPIC_LABELS: Record<string, string> = {
   general: "General directory enquiry",
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
 
     const data = parsed.data;
 
-    if (data.companyWebsiteHp) {
+    if (data.companyWebsiteHp?.trim()) {
       return NextResponse.json({
         ok: true,
         referenceId: "EVM-RECEIVED",
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     if (turnstileFailure) return turnstileFailure;
 
     const prisma = await getPrisma();
-    const referenceId = `EVM-${Date.now().toString(36).toUpperCase()}`;
+    const referenceId = generateReferenceId("EVM");
 
     const created = await prisma.contactMessage.create({
       data: {

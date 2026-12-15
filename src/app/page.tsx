@@ -28,7 +28,9 @@ import type { ChargerBrandSlug } from "@/types/installer";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Find Trusted UK EV Charger Installers | EVInstallConnect",
+  title: {
+    absolute: "Find Trusted UK EV Charger Installers | EVInstallConnect",
+  },
   description: siteConfig.description,
   alternates: {
     canonical: "/",

@@ -1,3 +1,4 @@
+import { siteConfig } from "@/config/site";
 import { EDITORIAL_GUIDES } from "@/lib/data/guides";
 import { UK_CITIES } from "@/lib/data/locations";
 import { CHARGER_BRANDS, SERVICE_CATEGORIES } from "@/lib/data/catalog";
@@ -244,9 +245,41 @@ export async function getInstallersForCity(
 export async function isCityIndexable(city: CityLocation): Promise<boolean> {
   const prisma = await getPrisma();
   const count = await prisma.installer.count({
-    where: { citySlug: city.slug },
+    where: {
+      citySlug: city.slug,
+      isDemoRecord: false,
+    },
   });
   return count >= city.minInstallersForIndex;
+}
+
+export async function getCitiesWithInstallerCounts(): Promise<
+  Array<{ city: CityLocation; installerCount: number }>
+> {
+  const prisma = await getPrisma();
+  const rows = await prisma.city.findMany({
+    include: {
+      _count: {
+        select: {
+          installers: siteConfig.isDemoMode
+            ? true
+            : { where: { isDemoRecord: false } },
+        },
+      },
+    },
+  });
+
+  return rows
+    .map((row) => ({
+      city: mapCityRowToLocation(row),
+      installerCount: row._count.installers,
+    }))
+    .sort((a, b) => {
+      const orderA = CITY_DISPLAY_ORDER.get(a.city.slug) ?? 999;
+      const orderB = CITY_DISPLAY_ORDER.get(b.city.slug) ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.city.name.localeCompare(b.city.name);
+    });
 }
 
 export async function getIndexableCities(): Promise<
@@ -255,7 +288,11 @@ export async function getIndexableCities(): Promise<
   const prisma = await getPrisma();
   const rows = await prisma.city.findMany({
     include: {
-      _count: { select: { installers: true } },
+      _count: {
+        select: {
+          installers: { where: { isDemoRecord: false } },
+        },
+      },
     },
   });
 
@@ -298,7 +335,9 @@ export interface ScoredInstallerMatch {
 export async function scoreInstallersForQuote(
   input: QuoteMatchInput
 ): Promise<ScoredInstallerMatch[]> {
-  const allInstallers = await getAllInstallers();
+  const allInstallers = (await getAllInstallers()).filter(
+    (installer) => siteConfig.isDemoMode || !installer.isDemoRecord
+  );
   const area = extractPostcodeArea(input.postcode);
   const isCommercial =
     input.installationType === "workplace-commercial" ||

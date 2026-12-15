@@ -4,6 +4,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { enforceRateLimit, parseJsonBody } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { dispatchAdminAlert } from "@/lib/notifications/mailer";
+import { generateReferenceId } from "@/lib/utils/ids";
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, {
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
 
     const data = parsed.data;
 
-    if (data.companyWebsiteHp) {
+    if (data.companyWebsiteHp?.trim()) {
       return NextResponse.json({ ok: true, referenceId: "EVB-RECEIVED" });
     }
 
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
     if (turnstileFailure) return turnstileFailure;
 
     const prisma = await getPrisma();
-    const referenceId = `EVB-${Date.now().toString(36).toUpperCase()}`;
+    const referenceId = generateReferenceId("EVB");
 
     const created = await prisma.businessRegistration.create({
       data: {

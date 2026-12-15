@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, Zap } from "lucide-react";
-import { getIndexableCities } from "@/lib/data/repository";
+import { getCitiesWithInstallerCounts } from "@/lib/data/repository";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "EV Charger Installers by UK City",
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LocationsIndexPage() {
-  const locations = await getIndexableCities();
+  const locations = await getCitiesWithInstallerCounts();
 
   return (
     <div className="bg-canvas pb-20">
@@ -104,8 +106,9 @@ export default async function LocationsIndexPage() {
 
                 <div className="mt-7 flex items-center justify-between border-t border-obsidian/12 pt-4 text-xs font-bold">
                   <span className="tabular-nums">
-                    {installerCount} local{" "}
-                    {installerCount === 1 ? "contractor" : "contractors"}
+                    {installerCount > 0
+                      ? `${installerCount} local ${installerCount === 1 ? "contractor" : "contractors"}`
+                      : "Onboarding local contractors"}
                   </span>
                   <span className="underline decoration-teal decoration-2 underline-offset-4">
                     Open city hub

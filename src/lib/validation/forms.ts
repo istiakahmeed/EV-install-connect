@@ -78,8 +78,8 @@ export const quoteRequestSchema = z.object({
   }),
   marketingOptIn: z.boolean().optional(),
   turnstileToken: z.string().max(2048).optional(),
-  // Honeypot anti-spam field
-  companyWebsiteHp: z.string().max(0).optional(),
+  // Honeypot anti-spam field (allow non-empty here so API handlers can silently reject bots)
+  companyWebsiteHp: z.string().max(200).optional(),
 });
 
 export type QuoteRequestInput = z.infer<typeof quoteRequestSchema>;
@@ -116,7 +116,7 @@ export const businessRegistrationSchema = z.object({
     }),
   }),
   turnstileToken: z.string().max(2048).optional(),
-  companyWebsiteHp: z.string().max(0).optional(),
+  companyWebsiteHp: z.string().max(200).optional(),
 });
 
 export type BusinessRegistrationInput = z.infer<
@@ -137,7 +137,7 @@ export const businessClaimSchema = z.object({
     )
     .max(600),
   turnstileToken: z.string().max(2048).optional(),
-  companyWebsiteHp: z.string().max(0).optional(),
+  companyWebsiteHp: z.string().max(200).optional(),
 });
 
 export type BusinessClaimInput = z.infer<typeof businessClaimSchema>;
@@ -158,7 +158,7 @@ export const contactEnquirySchema = z.object({
     .min(15, "Please provide at least 15 characters describing your enquiry")
     .max(2000, "Keep your message under 2,000 characters"),
   turnstileToken: z.string().max(2048).optional(),
-  companyWebsiteHp: z.string().max(0).optional(),
+  companyWebsiteHp: z.string().max(200).optional(),
 });
 
 export type ContactEnquiryInput = z.infer<typeof contactEnquirySchema>;
