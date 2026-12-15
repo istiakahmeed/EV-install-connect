@@ -1363,7 +1363,7 @@ export function AdminDashboard({
         </div>
       ) : null}
 
-      {/* Main PostHog-Style Workbench Column */}
+      {/* Main Workbench Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Command Bar */}
         <header className="sticky top-0 z-30 flex h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white/95 px-4 backdrop-blur-sm sm:px-6">
@@ -1572,7 +1572,7 @@ export function AdminDashboard({
           {/* ==================== 2. REGISTRATIONS QUEUE (WITH BULK OPS) ==================== */}
           {data && section === "registrations" ? (
             <section className="overflow-hidden rounded-xl border border-border border-b-2 bg-white">
-              {/* PostHog-style Filter Toolbar */}
+              {/* Filter Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas/60 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
