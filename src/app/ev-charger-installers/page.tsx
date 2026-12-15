@@ -38,8 +38,9 @@ export default async function LocationsIndexPage() {
             </div>
             <div className="lg:col-span-4 lg:pb-1">
               <p className="text-sm leading-relaxed text-ink/75 sm:text-base">
-                Select a regional UK hub to inspect local contractors, your
-                Distribution Network Operator (DNO), and local supply guidance.
+                Explore {locations.length} regional UK hubs across England,
+                Scotland, Wales, and Northern Ireland—including your local
+                Distribution Network Operator (DNO) and supply guidance.
               </p>
             </div>
           </header>
@@ -49,7 +50,8 @@ export default async function LocationsIndexPage() {
       <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {locations.map(({ city, installerCount }, idx) => {
-            const isMint = idx === 0 || idx === 4;
+            const isMint =
+              idx === 0 || idx === 4 || idx === 9 || idx === 14 || idx === 20;
             return (
               <Link
                 key={city.slug}

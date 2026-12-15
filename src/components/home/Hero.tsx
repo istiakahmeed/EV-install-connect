@@ -30,10 +30,11 @@ const QUICK_POSTCODES = [
   { code: "SW1A", citySlug: "london" },
   { code: "M1", citySlug: "manchester" },
   { code: "B1", citySlug: "birmingham" },
-  { code: "BS8", citySlug: "bristol" },
+  { code: "RG1", citySlug: "reading" },
   { code: "LS1", citySlug: "leeds" },
   { code: "EH1", citySlug: "edinburgh" },
-  { code: "L1", citySlug: "liverpool" },
+  { code: "CF10", citySlug: "cardiff" },
+  { code: "BT1", citySlug: "belfast" },
 ] as const;
 
 const PHOTO_SCENES = [
@@ -148,7 +149,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
           />
           <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-2 px-1 text-xs">
             <span className="text-muted">Jump to city:</span>
-            {cities.map((c) => {
+            {cities.slice(0, 9).map((c) => {
               const isPreviewed = activeDno?.slug === c.slug;
               return (
                 <Link
@@ -166,6 +167,15 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
                 </Link>
               );
             })}
+            {cities.length > 9 ? (
+              <Link
+                href="/ev-charger-installers"
+                className="inline-flex items-center gap-1 rounded-full bg-obsidian px-3 py-1 font-semibold text-aqua transition-colors hover:bg-forest"
+              >
+                <span>All {cities.length} UK hubs</span>
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         </motion.div>
 
