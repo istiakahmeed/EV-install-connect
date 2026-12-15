@@ -16,39 +16,21 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#051919",
-          borderRadius: "40px",
+          backgroundColor: "#FAFDFC",
+          backgroundImage:
+            "radial-gradient(circle at 80% 20%, rgba(173, 238, 217, 0.55), transparent 65%)",
         }}
       >
         <svg
-          width="148"
-          height="148"
-          viewBox="0 0 64 64"
+          width="126"
+          height="126"
+          viewBox="0 0 40 40"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <rect
-            x="3"
-            y="3"
-            width="58"
-            height="58"
-            rx="13"
-            stroke="#56DFCF"
-            strokeOpacity="0.32"
-            strokeWidth="2"
-          />
-          <path
-            d="M17 24C17 17.9249 21.9249 13 28 13H36C42.0751 13 47 17.9249 47 24V31C47 40.3888 39.8 48.2 32 51C24.2 48.2 17 40.3888 17 31V24Z"
-            stroke="#ADEED9"
-            strokeOpacity="0.52"
-            strokeWidth="2.5"
-          />
-          <circle cx="24" cy="22" r="2.6" fill="#ADEED9" />
-          <circle cx="40" cy="22" r="2.6" fill="#ADEED9" />
-          <path
-            d="M34.8 18.5L23.5 33.8H31.8L29.2 45.5L40.5 30.2H32.2L34.8 18.5Z"
-            fill="#56DFCF"
-          />
+          <path d="M10.5 7H34L30.5 13.5H7L10.5 7Z" fill="#051919" />
+          <path d="M13 16.75H36L32.5 23.25H9.5L13 16.75Z" fill="#0ABAB5" />
+          <path d="M7.5 26.5H29L25.5 33H4L7.5 26.5Z" fill="#051919" />
         </svg>
       </div>
     ),

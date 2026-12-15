@@ -1,16 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#051919" />
-  <rect x="3" y="3" width="58" height="58" rx="13" stroke="#56DFCF" stroke-opacity="0.3" stroke-width="2" />
-  <path
-    d="M17 24C17 17.9249 21.9249 13 28 13H36C42.0751 13 47 17.9249 47 24V31C47 40.3888 39.8 48.2 32 51C24.2 48.2 17 40.3888 17 31V24Z"
-    stroke="#ADEED9"
-    stroke-opacity="0.48"
-    stroke-width="2.5"
-  />
-  <circle cx="24" cy="22" r="2.6" fill="#ADEED9" />
-  <circle cx="40" cy="22" r="2.6" fill="#ADEED9" />
-  <path
-    d="M34.8 18.5L23.5 33.8H31.8L29.2 45.5L40.5 30.2H32.2L34.8 18.5Z"
-    fill="#56DFCF"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <style>
+    .bar-primary { fill: #051919; }
+    .bar-accent { fill: #0ABAB5; }
+    @media (prefers-color-scheme: dark) {
+      .bar-primary { fill: #FFFFFF; }
+      .bar-accent { fill: #56DFCF; }
+    }
+  </style>
+  <path class="bar-primary" d="M10.5 7H34L30.5 13.5H7L10.5 7Z" />
+  <path class="bar-accent" d="M13 16.75H36L32.5 23.25H9.5L13 16.75Z" />
+  <path class="bar-primary" d="M7.5 26.5H29L25.5 33H4L7.5 26.5Z" />
 </svg>

@@ -27,41 +27,19 @@ export default function OpenGraphImage() {
         }}
       >
         {/* Top Brand Row */}
-        <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-          <div
-            style={{
-              width: "58px",
-              height: "58px",
-              borderRadius: "16px",
-              backgroundColor: "#072E2D",
-              border: "2px solid rgba(86, 223, 207, 0.45)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <svg
+            width="46"
+            height="46"
+            viewBox="0 0 40 40"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <svg
-              width="38"
-              height="38"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M17 24C17 17.9249 21.9249 13 28 13H36C42.0751 13 47 17.9249 47 24V31C47 40.3888 39.8 48.2 32 51C24.2 48.2 17 40.3888 17 31V24Z"
-                stroke="#ADEED9"
-                strokeOpacity="0.6"
-                strokeWidth="3"
-              />
-              <circle cx="24" cy="22" r="3" fill="#ADEED9" />
-              <circle cx="40" cy="22" r="3" fill="#ADEED9" />
-              <path
-                d="M34.8 18.5L23.5 33.8H31.8L29.2 45.5L40.5 30.2H32.2L34.8 18.5Z"
-                fill="#56DFCF"
-              />
-            </svg>
-          </div>
-          <div style={{ display: "flex", alignItems: "baseline", fontSize: "30px", fontWeight: 800, letterSpacing: "-0.03em" }}>
+            <path d="M10.5 7H34L30.5 13.5H7L10.5 7Z" fill="#FFFFFF" />
+            <path d="M13 16.75H36L32.5 23.25H9.5L13 16.75Z" fill="#56DFCF" />
+            <path d="M7.5 26.5H29L25.5 33H4L7.5 26.5Z" fill="#FFFFFF" />
+          </svg>
+          <div style={{ display: "flex", alignItems: "baseline", fontSize: "32px", fontWeight: 800, letterSpacing: "-0.035em" }}>
             <span style={{ color: "#FFFFFF" }}>EVInstall</span>
             <span style={{ color: "#56DFCF" }}>Connect</span>
           </div>
