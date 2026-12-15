@@ -1366,7 +1366,13 @@ export function AdminDashboard({
               }}
               onNavigate={(target) => setSection(target)}
               onFilterScheme={(scheme) => {
-                setRegSchemeFilter(scheme);
+                if (scheme === "OZEV") {
+                  setRegSchemeFilter("all");
+                  setRegSignalFilter("ozev");
+                } else {
+                  setRegSchemeFilter(scheme);
+                  setRegSignalFilter("all");
+                }
                 setRegStatusFilter("pending");
                 setSection("registrations");
               }}
@@ -1433,7 +1439,7 @@ export function AdminDashboard({
                       <option value="NAPIT">NAPIT</option>
                       <option value="ECA">ECA</option>
                       <option value="SELECT">SELECT</option>
-                      <option value="OTHER">Other / Andersen / EVCC</option>
+                      <option value="OTHER">Other trade scheme</option>
                       <option value="NONE">None</option>
                     </select>
                   </div>
@@ -1451,7 +1457,7 @@ export function AdminDashboard({
                     <option value="all">All records</option>
                     <option value="email">Has email</option>
                     <option value="website">Has website</option>
-                    <option value="ozev">OZEV mentioned</option>
+                    <option value="ozev">OZEV authorised</option>
                   </select>
 
                   <select
@@ -1715,7 +1721,7 @@ export function AdminDashboard({
                                   <div className="grid gap-3 md:grid-cols-12">
                                     <div className="md:col-span-7">
                                       <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                                        Source &amp; Enrichment Audit Notes
+                                        Verification &amp; Source Notes
                                       </p>
                                       <p className="mt-1 text-xs leading-relaxed text-obsidian/85">
                                         {reg.reviewNotes || "No notes logged."}
