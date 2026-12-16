@@ -3,6 +3,8 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 const LOCAL_PLACEHOLDER_D1_ID = "11111111-1111-4111-8111-111111111111";
 const PRODUCTION_D1_ID = "10b5a9b8-3c4f-4f41-9e40-96d0f454cf36";
 const PRODUCTION_TURNSTILE_SITE_KEY = "0x4AAAAAAGw3O_EK-DADgLqi";
+const PRODUCTION_GA_MEASUREMENT_ID = "G-BE559THYD6";
+const PRODUCTION_GA4_PROPERTY_ID = "570073223";
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === "production";
@@ -76,6 +78,13 @@ export default defineConfig(({ mode }) => {
         ADMIN_NOTIFICATION_EMAIL: bindings.text(
           process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
             "support@evinstallconnect.com"
+        ),
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: bindings.text(
+          process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ||
+            PRODUCTION_GA_MEASUREMENT_ID
+        ),
+        GA4_PROPERTY_ID: bindings.text(
+          process.env.GA4_PROPERTY_ID?.trim() || PRODUCTION_GA4_PROPERTY_ID
         ),
       },
     }),
