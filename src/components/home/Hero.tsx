@@ -96,7 +96,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
         {/* Top Editorial Typographic Stage */}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
-            <h1 className="text-[2.6rem] font-bold leading-[1.01] tracking-[-0.04em] text-obsidian sm:text-[3.75rem] lg:text-[4.35rem]">
+            <h1 className="text-[2rem] font-bold leading-[1.06] tracking-[-0.04em] text-obsidian sm:text-[3.5rem] sm:leading-[1.02] lg:text-[4.35rem] lg:leading-[1.01]">
               Find Trusted EV Charger Installers Near You
             </h1>
           </div>
@@ -132,8 +132,8 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
             variant="capsule"
             onCityPreviewChange={setSelectedSlug}
           />
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-2 px-1 text-xs">
-            <span className="text-muted">Jump to city:</span>
+          <div className="no-scrollbar mt-3.5 flex flex-nowrap items-center gap-x-2 gap-y-2 overflow-x-auto px-1 pb-1 text-xs sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <span className="shrink-0 text-muted">Jump to city:</span>
             {cities.slice(0, 9).map((c) => {
               const isPreviewed = activeDno?.slug === c.slug;
               return (
@@ -142,7 +142,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
                   href={`/ev-charger-installers/${c.slug}`}
                   onMouseEnter={() => setSelectedSlug(c.slug)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 font-medium ring-1 transition-colors",
+                    "shrink-0 rounded-full px-2.5 py-1 font-medium ring-1 transition-colors",
                     isPreviewed
                       ? "bg-mint/55 text-obsidian ring-teal/60"
                       : "bg-canvas text-forest ring-border hover:bg-mint/55 hover:ring-teal"
@@ -155,7 +155,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
             {cities.length > 9 ? (
               <Link
                 href="/ev-charger-installers"
-                className="inline-flex items-center gap-1 rounded-full bg-obsidian px-3 py-1 font-semibold text-aqua transition-colors hover:bg-forest"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-obsidian px-3 py-1 font-semibold text-aqua transition-colors hover:bg-forest"
               >
                 <span>All {cities.length} UK hubs</span>
                 <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -191,7 +191,7 @@ export function Hero({ cities, services, dnoLookup }: HeroProps) {
             <div
               role="group"
               aria-label="Preview installation environment"
-              className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-full bg-white/95 p-1 text-xs font-semibold text-obsidian shadow-sm backdrop-blur-sm"
+              className="absolute bottom-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 text-[11px] font-semibold text-obsidian shadow-sm backdrop-blur-sm sm:bottom-4 sm:left-4 sm:rounded-full sm:text-xs"
             >
               {PHOTO_SCENES.map((scene) => {
                 const active = scene.id === sceneId;

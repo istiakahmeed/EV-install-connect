@@ -38,6 +38,10 @@ import { cn } from "@/lib/utils/cn";
 type ChartMetric = "visitors" | "pageViews" | "sessions";
 type ChartStyle = "area" | "bar";
 
+const ALLOW_SAMPLE_PREVIEW =
+  process.env.NODE_ENV !== "production" ||
+  process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 const RANGES: Array<{ id: AnalyticsRange; label: string; fullLabel: string }> = [
   { id: "24h", label: "24H", fullLabel: "Last 24 hours" },
   { id: "7d", label: "7D", fullLabel: "Last 7 days" },
@@ -761,6 +765,12 @@ function buildSamplePreview(range: AnalyticsRange): AnalyticsDashboardPayload {
       { label: "linkedin.com", visitors: 96, views: 112, sharePct: 7 },
       { label: "x.com", visitors: 74, views: 88, sharePct: 5 },
     ],
+    channels: [
+      { label: "Organic Search", visitors: 838, views: 980, sharePct: 59 },
+      { label: "Direct", visitors: 412, views: 495, sharePct: 29 },
+      { label: "Organic Social", visitors: 114, views: 132, sharePct: 8 },
+      { label: "Referral", visitors: 56, views: 68, sharePct: 4 },
+    ],
     campaigns: [
       { label: "(organic / none)", visitors: 1080, views: 1260, sharePct: 76 },
       { label: "uk_ozev_grant_search", visitors: 194, views: 230, sharePct: 14 },
@@ -873,14 +883,15 @@ export function WebAnalyticsDashboard() {
 
   const unconfigured = liveData && !liveData.configured ? liveData : null;
 
-  const activeData: AnalyticsDashboardPayload | null = previewSample
-    ? buildSamplePreview(range)
-    : liveData && liveData.configured
-      ? liveData
-      : null;
+  const activeData: AnalyticsDashboardPayload | null =
+    ALLOW_SAMPLE_PREVIEW && previewSample
+      ? buildSamplePreview(range)
+      : liveData && liveData.configured
+        ? liveData
+        : null;
 
   const isBrandNewEmptyLive =
-    !previewSample &&
+    !(ALLOW_SAMPLE_PREVIEW && previewSample) &&
     Boolean(liveData && liveData.configured) &&
     activeData !== null &&
     activeData.kpis.visitors.value === 0 &&
@@ -997,22 +1008,24 @@ export function WebAnalyticsDashboard() {
             <span className="hidden sm:inline">Live</span>
           </button>
 
-          {/* Preview Sample Toggle */}
-          <button
-            type="button"
-            onClick={() => setPreviewSample((prev) => !prev)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
-              previewSample
-                ? "border-obsidian bg-obsidian text-white"
-                : "border-border bg-white text-obsidian hover:bg-canvas"
-            )}
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {previewSample ? "Live GA4" : "Preview"}
-            </span>
-          </button>
+          {/* Preview Sample Toggle (hidden in production) */}
+          {ALLOW_SAMPLE_PREVIEW ? (
+            <button
+              type="button"
+              onClick={() => setPreviewSample((prev) => !prev)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                previewSample
+                  ? "border-obsidian bg-obsidian text-white"
+                  : "border-border bg-white text-obsidian hover:bg-canvas"
+              )}
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {previewSample ? "Live GA4" : "Preview"}
+              </span>
+            </button>
+          ) : null}
 
           {/* Export CSV */}
           {activeData ? (
@@ -1142,18 +1155,20 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-teal" aria-hidden="true" />
             <p>
-              <strong>GA4 Property {activeData.propertyId} connected!</strong>{" "}
-              Open any page on your site to see <strong>online now</strong> update
-              within ~30s. Historical reports populate as GA4 processes sessions.
+              <strong>GA4 Property {activeData.propertyId} connected &amp; live.</strong>{" "}
+              Realtime visitors appear within ~30s, and historical charts populate
+              automatically as GA4 processes incoming traffic.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setPreviewSample(true)}
-            className="shrink-0 rounded-full bg-obsidian px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-brand cursor-pointer"
-          >
-            Preview with sample data
-          </button>
+          {ALLOW_SAMPLE_PREVIEW ? (
+            <button
+              type="button"
+              onClick={() => setPreviewSample(true)}
+              className="shrink-0 rounded-full bg-obsidian px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-brand cursor-pointer"
+            >
+              Preview with sample data
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -1232,7 +1247,7 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
                     clickable: false,
                   },
                 ] as const
-              ).map((col) => {
+              ).map((col, idx) => {
                 const isSelected = col.clickable && metric === col.id;
                 const Wrapper = col.clickable ? "button" : "div";
                 return (
@@ -1246,6 +1261,7 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
                       : {})}
                     className={cn(
                       "relative px-4 py-4 text-left transition-colors sm:px-5",
+                      idx === 4 && "col-span-2 lg:col-span-1",
                       col.clickable && "cursor-pointer hover:bg-canvas/70",
                       isSelected && "bg-canvas/55"
                     )}
@@ -1408,6 +1424,133 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
             </div>
           </div>
 
+          {/* Acquisition Channel Mix + Lead Conversion Events Row */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Acquisition Channels Stacked Distribution */}
+            <div className="rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-obsidian">
+                  Acquisition Channels
+                </h3>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  Traffic mix
+                </span>
+              </div>
+
+              {(activeData.channels?.length ?? 0) > 0 ? (
+                <>
+                  <div className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-canvas">
+                    {activeData.channels.slice(0, 5).map((ch, idx) => {
+                      const colors = [
+                        "bg-obsidian",
+                        "bg-teal",
+                        "bg-aqua",
+                        "bg-mint",
+                        "bg-blush",
+                      ];
+                      return (
+                        <div
+                          key={ch.label}
+                          style={{ width: `${Math.max(4, ch.sharePct)}%` }}
+                          className={cn(
+                            "h-full transition-all duration-300",
+                            colors[idx % colors.length]
+                          )}
+                          title={`${ch.label}: ${ch.sharePct}% (${ch.visitors} visitors)`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+                    {activeData.channels.slice(0, 5).map((ch, idx) => {
+                      const dots = [
+                        "bg-obsidian",
+                        "bg-teal",
+                        "bg-aqua",
+                        "bg-mint",
+                        "bg-blush",
+                      ];
+                      return (
+                        <span
+                          key={ch.label}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            className={cn(
+                              "h-2 w-2 rounded-full",
+                              dots[idx % dots.length]
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="font-semibold text-obsidian">
+                            {ch.label}
+                          </span>
+                          <span className="font-mono text-[11px] text-muted tabular-nums">
+                            {ch.sharePct}%
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 text-xs text-muted">
+                  Channel distribution (Organic Search, Direct, Referral, Social)
+                  will appear as sessions are recorded.
+                </p>
+              )}
+            </div>
+
+            {/* Lead & Outbound Conversion Events */}
+            <div className="rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-obsidian">
+                  Lead &amp; Outbound Interactions
+                </h3>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
+                  GA4 Events
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  {
+                    event: "outbound_website_click",
+                    label: "Website clicks",
+                  },
+                  {
+                    event: "contact_phone_click",
+                    label: "Phone taps",
+                  },
+                  {
+                    event: "contact_email_click",
+                    label: "Email taps",
+                  },
+                  {
+                    event: "quote_request_submit",
+                    label: "Quote submits",
+                  },
+                ].map((goal) => {
+                  const found = activeData.events.find(
+                    (e) => e.label === goal.event
+                  );
+                  return (
+                    <div
+                      key={goal.event}
+                      className="rounded-lg border border-border bg-canvas/60 px-3 py-2"
+                    >
+                      <p className="truncate text-[10px] font-semibold text-muted">
+                        {goal.label}
+                      </p>
+                      <p className="mt-1 font-[family-name:var(--font-display)] text-lg font-bold text-obsidian tabular-nums">
+                        {formatCompact(found?.visitors ?? 0)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* 2x2 Vercel-Style Detailed Breakdown Grid */}
           <div className="grid gap-4 lg:grid-cols-2">
             {/* 1. Pages, Landing Pages & Custom Events */}
@@ -1437,10 +1580,11 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
               linkPages={pagesTab !== "events"}
             />
 
-            {/* 2. Referrers & UTM Campaigns */}
+            {/* 2. Referrers, Channels & UTM Campaigns */}
             <BreakdownCard
               tabs={[
                 { id: "referrers", label: "Referrers" },
+                { id: "channels", label: "Channels" },
                 { id: "campaigns", label: "Campaigns" },
               ]}
               activeTab={referrerTab}
@@ -1448,7 +1592,9 @@ GOOGLE_REFRESH_TOKEN="YOUR_REFRESH_TOKEN"`}
               rows={
                 referrerTab === "referrers"
                   ? activeData.referrers
-                  : activeData.campaigns
+                  : referrerTab === "channels"
+                    ? activeData.channels ?? []
+                    : activeData.campaigns
               }
               valueHeader="Visitors"
               secondaryHeader="Sessions"

@@ -19,24 +19,24 @@ export function Header() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-6 lg:flex xl:gap-7"
         >
           {siteConfig.navigation.primary.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-ink/75 transition-colors hover:text-forest"
+              className="whitespace-nowrap text-sm font-medium text-ink/75 transition-colors hover:text-forest"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <HeaderComparePill />
           <Link
             href="/for-installers#register"
-            className="text-sm font-medium text-muted transition-colors hover:text-forest"
+            className="whitespace-nowrap text-sm font-medium text-muted transition-colors hover:text-forest"
           >
             List your business
           </Link>
@@ -45,7 +45,10 @@ export function Header() {
           </ButtonLink>
         </div>
 
-        <MobileNavigation />
+        <div className="flex items-center gap-2 lg:hidden">
+          <HeaderComparePill />
+          <MobileNavigation />
+        </div>
       </div>
     </header>
   );

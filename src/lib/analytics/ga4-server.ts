@@ -52,6 +52,7 @@ export interface AnalyticsDashboardPayload {
   pages: AnalyticsBreakdownRow[];
   landingPages: AnalyticsBreakdownRow[];
   referrers: AnalyticsBreakdownRow[];
+  channels: AnalyticsBreakdownRow[];
   campaigns: AnalyticsBreakdownRow[];
   countries: AnalyticsBreakdownRow[];
   cities: AnalyticsBreakdownRow[];
@@ -384,6 +385,7 @@ export async function fetchGa4AnalyticsDashboard(
     pagesRes,
     landingPagesRes,
     referrersRes,
+    channelsRes,
     campaignsRes,
     countriesRes,
     citiesRes,
@@ -453,6 +455,13 @@ export async function fetchGa4AnalyticsDashboard(
       orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
       limit: 15,
     }),
+    runGa4Endpoint(config.propertyId, accessToken, "runReport", {
+      dateRanges,
+      dimensions: [{ name: "sessionDefaultChannelGroup" }],
+      metrics: [{ name: "activeUsers" }, { name: "sessions" }],
+      orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
+      limit: 10,
+    }).catch((): Ga4RunReportResponse => ({ rows: [] })),
     runGa4Endpoint(config.propertyId, accessToken, "runReport", {
       dateRanges,
       dimensions: [{ name: "sessionCampaignName" }],
@@ -581,6 +590,10 @@ export async function fetchGa4AnalyticsDashboard(
     referrers: mapBreakdown(referrersRes, visitorsNow, {
       includeViewsMetricIndex: 1,
       cleanEmptyLabel: "Direct / None",
+    }),
+    channels: mapBreakdown(channelsRes, visitorsNow, {
+      includeViewsMetricIndex: 1,
+      cleanEmptyLabel: "Unassigned",
     }),
     campaigns: mapBreakdown(campaignsRes, visitorsNow, {
       includeViewsMetricIndex: 1,
