@@ -52,6 +52,7 @@ export interface AnalyticsDashboardPayload {
   pages: AnalyticsBreakdownRow[];
   landingPages: AnalyticsBreakdownRow[];
   referrers: AnalyticsBreakdownRow[];
+  channels: AnalyticsBreakdownRow[];
   campaigns: AnalyticsBreakdownRow[];
   countries: AnalyticsBreakdownRow[];
   cities: AnalyticsBreakdownRow[];
@@ -100,14 +101,47 @@ function stripQuotes(value: string): string {
   return value.replace(/^["']|["']$/g, "").trim();
 }
 
-function readGa4Config() {
-  const propertyId = stripQuotes(process.env.GA4_PROPERTY_ID ?? "");
-  const clientId = stripQuotes(process.env.GOOGLE_CLIENT_ID ?? "");
-  const clientSecret = stripQuotes(process.env.GOOGLE_CLIENT_SECRET ?? "");
-  const refreshToken = stripQuotes(process.env.GOOGLE_REFRESH_TOKEN ?? "");
-  const measurementId = stripQuotes(
-    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? ""
+function isCloudflareWorkersRuntime(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    navigator.userAgent === "Cloudflare-Workers"
   );
+}
+
+async function readWorkersEnvMap(): Promise<Record<string, unknown>> {
+  if (!isCloudflareWorkersRuntime()) return {};
+  try {
+    const cfWorkers = (await import(
+      /* webpackIgnore: true */ "cloudflare:workers"
+    )) as { env?: Record<string, unknown> };
+    return cfWorkers?.env ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function pickEnv(
+  workersEnv: Record<string, unknown>,
+  key: string
+): string {
+  const fromProcess = process.env[key];
+  if (typeof fromProcess === "string" && fromProcess.trim()) {
+    return stripQuotes(fromProcess);
+  }
+  const fromWorkers = workersEnv[key];
+  if (typeof fromWorkers === "string" && fromWorkers.trim()) {
+    return stripQuotes(fromWorkers);
+  }
+  return "";
+}
+
+async function readGa4Config() {
+  const workersEnv = await readWorkersEnvMap();
+  const propertyId = pickEnv(workersEnv, "GA4_PROPERTY_ID");
+  const clientId = pickEnv(workersEnv, "GOOGLE_CLIENT_ID");
+  const clientSecret = pickEnv(workersEnv, "GOOGLE_CLIENT_SECRET");
+  const refreshToken = pickEnv(workersEnv, "GOOGLE_REFRESH_TOKEN");
+  const measurementId = pickEnv(workersEnv, "NEXT_PUBLIC_GA_MEASUREMENT_ID");
 
   const missing: string[] = [];
   if (!propertyId) missing.push("GA4_PROPERTY_ID");
@@ -319,7 +353,7 @@ export function normalizeRange(raw: string | null): AnalyticsRange {
 export async function fetchGa4AnalyticsDashboard(
   range: AnalyticsRange
 ): Promise<AnalyticsDashboardPayload | AnalyticsUnconfiguredPayload> {
-  const config = readGa4Config();
+  const config = await readGa4Config();
   if (config.missing.length > 0) {
     return {
       ok: true,
@@ -351,6 +385,7 @@ export async function fetchGa4AnalyticsDashboard(
     pagesRes,
     landingPagesRes,
     referrersRes,
+    channelsRes,
     campaignsRes,
     countriesRes,
     citiesRes,
@@ -420,6 +455,13 @@ export async function fetchGa4AnalyticsDashboard(
       orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
       limit: 15,
     }),
+    runGa4Endpoint(config.propertyId, accessToken, "runReport", {
+      dateRanges,
+      dimensions: [{ name: "sessionDefaultChannelGroup" }],
+      metrics: [{ name: "activeUsers" }, { name: "sessions" }],
+      orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
+      limit: 10,
+    }).catch((): Ga4RunReportResponse => ({ rows: [] })),
     runGa4Endpoint(config.propertyId, accessToken, "runReport", {
       dateRanges,
       dimensions: [{ name: "sessionCampaignName" }],
@@ -548,6 +590,10 @@ export async function fetchGa4AnalyticsDashboard(
     referrers: mapBreakdown(referrersRes, visitorsNow, {
       includeViewsMetricIndex: 1,
       cleanEmptyLabel: "Direct / None",
+    }),
+    channels: mapBreakdown(channelsRes, visitorsNow, {
+      includeViewsMetricIndex: 1,
+      cleanEmptyLabel: "Unassigned",
     }),
     campaigns: mapBreakdown(campaignsRes, visitorsNow, {
       includeViewsMetricIndex: 1,
