@@ -2,6 +2,7 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 const LOCAL_PLACEHOLDER_D1_ID = "11111111-1111-4111-8111-111111111111";
 const PRODUCTION_D1_ID = "10b5a9b8-3c4f-4f41-9e40-96d0f454cf36";
+const PRODUCTION_KV_CACHE_ID = "4320b5a00d8d45bcafe17da9b115214c";
 const PRODUCTION_TURNSTILE_SITE_KEY = "0x4AAAAAAGw3O_EK-DADgLqi";
 const PRODUCTION_GA_MEASUREMENT_ID = "G-BE559THYD6";
 const PRODUCTION_GA4_PROPERTY_ID = "570073223";
@@ -46,6 +47,11 @@ export default defineConfig(({ mode }) => {
         DB: bindings.d1({
           name: databaseName,
           ...(databaseId ? { id: databaseId } : {}),
+        }),
+        VINEXT_KV_CACHE: bindings.kv({
+          id:
+            process.env.CLOUDFLARE_KV_CACHE_ID?.trim() ||
+            PRODUCTION_KV_CACHE_ID,
         }),
         EMAIL: bindings.sendEmail(),
         NEXT_PUBLIC_SITE_URL: bindings.text(
