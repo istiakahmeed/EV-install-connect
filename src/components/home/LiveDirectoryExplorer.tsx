@@ -116,15 +116,15 @@ export function LiveDirectoryExplorer({
     <section
       id="explore-installers"
       aria-labelledby="explore-installers-heading"
-      className="scroll-mt-16 border-b border-border bg-white py-20 lg:py-26"
+      className="scroll-mt-16 border-b border-border bg-white py-14 sm:py-20 lg:py-26"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Bold Editorial Header + Spring City Hub Switcher */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <h2
               id="explore-installers-heading"
-              className="text-3xl font-bold leading-[1.05] tracking-[-0.035em] text-obsidian sm:text-5xl"
+              className="text-2xl font-bold leading-[1.08] tracking-[-0.035em] text-obsidian sm:text-4xl lg:text-5xl"
             >
               Explore UK coverage by city.
             </h2>
@@ -132,7 +132,7 @@ export function LiveDirectoryExplorer({
 
           <Link
             href="/installers"
-            className="inline-flex items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 transition-colors hover:text-brand"
+            className="inline-flex w-fit items-center gap-1 text-xs font-bold text-obsidian underline decoration-teal decoration-2 underline-offset-4 transition-colors hover:text-brand"
           >
             <span>
               {grandTotal > 0
@@ -143,10 +143,10 @@ export function LiveDirectoryExplorer({
           </Link>
         </div>
 
-        {/* Clean Scrollbar-Free UK City Hub Switcher with Arrow Controls + Expand Toggle */}
+        {/* Clean Scrollbar-Free UK City Hub Switcher with Desktop Arrow Controls + Expand Toggle */}
         <div
           className={cn(
-            "mt-8 flex gap-2.5",
+            "mt-6 flex gap-2 sm:mt-8 sm:gap-2.5",
             showAllCities ? "items-start" : "items-center"
           )}
         >
@@ -154,14 +154,14 @@ export function LiveDirectoryExplorer({
             {!showAllCities && canScrollLeft ? (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white via-white/90 to-transparent"
+                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-white via-white/90 to-transparent sm:w-10"
               />
             ) : null}
 
             {!showAllCities && canScrollRight ? (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white via-white/90 to-transparent"
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white via-white/90 to-transparent sm:w-12"
               />
             ) : null}
 
@@ -169,7 +169,7 @@ export function LiveDirectoryExplorer({
               ref={scrollerRef}
               onScroll={updateScrollState}
               className={cn(
-                "flex items-center gap-2 py-1.5 px-0.5",
+                "flex items-center gap-1.5 px-0.5 py-1.5 sm:gap-2",
                 showAllCities
                   ? "flex-wrap"
                   : "no-scrollbar overflow-x-auto scroll-smooth"
@@ -187,7 +187,7 @@ export function LiveDirectoryExplorer({
                     aria-selected={isActive}
                     onClick={(e) => handleSelectCity(c.slug, e.currentTarget)}
                     className={cn(
-                      "relative inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer",
+                      "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer sm:gap-2 sm:px-4 sm:py-2",
                       isActive
                         ? "border border-obsidian text-aqua"
                         : "border border-border bg-canvas text-obsidian hover:border-obsidian/30 hover:bg-mint/45"
@@ -219,7 +219,7 @@ export function LiveDirectoryExplorer({
             </div>
           </div>
 
-          {/* Crisp Navigation Arrows + Show All Toggle */}
+          {/* Crisp Navigation Arrows (sm+) + Show All Toggle */}
           <div className="flex shrink-0 items-center gap-1.5">
             {!showAllCities ? (
               <>
@@ -228,7 +228,7 @@ export function LiveDirectoryExplorer({
                   onClick={() => scrollRail("left")}
                   disabled={!canScrollLeft}
                   aria-label="Scroll UK cities left"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 sm:inline-flex cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -237,7 +237,7 @@ export function LiveDirectoryExplorer({
                   onClick={() => scrollRail("right")}
                   disabled={!canScrollRight}
                   aria-label="Scroll UK cities right"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-obsidian transition-colors hover:border-obsidian hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-35 sm:inline-flex cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -248,22 +248,23 @@ export function LiveDirectoryExplorer({
               type="button"
               onClick={() => setShowAllCities((prev) => !prev)}
               aria-expanded={showAllCities}
+              aria-label={showAllCities ? "Show compact city rail" : `Show all ${cities.length} UK cities`}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer",
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors sm:px-3.5 cursor-pointer",
                 showAllCities
                   ? "border-obsidian bg-obsidian text-aqua"
                   : "border-border bg-canvas text-obsidian hover:border-obsidian hover:bg-white"
               )}
             >
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {showAllCities ? "Compact rail" : `All ${cities.length}`}
+              <span className="tabular-nums">
+                {showAllCities ? "Less" : `All ${cities.length}`}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Swiss-Poster Split: Left #051919 Obsidian City DNO Poster (5 cols) + Right Magazine Contractor Roster (7 cols) */}
+        {/* Swiss-Poster Split: Left Mint City DNO Poster (5 cols) + Right Magazine Contractor Roster (7 cols) */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeCity.slug}
@@ -271,12 +272,12 @@ export function LiveDirectoryExplorer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mt-7 grid gap-6 lg:grid-cols-12 lg:items-stretch"
+            className="mt-5 grid gap-4 sm:mt-7 sm:gap-6 lg:grid-cols-12 lg:items-stretch"
           >
             {/* Left (5 cols): Sculptural #ADEED9 Mint City & DNO Poster Card */}
-            <div className="flex flex-col justify-between rounded-[26px] bg-mint p-7 text-obsidian sm:p-9 lg:col-span-5">
+            <div className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl bg-mint p-5 text-obsidian sm:rounded-[26px] sm:p-8 lg:col-span-5 lg:p-9">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-obsidian">
                     {activeCity.region}
                   </span>
@@ -286,7 +287,7 @@ export function LiveDirectoryExplorer({
                   </span>
                 </div>
 
-                <h3 className="mt-6 font-[family-name:var(--font-display)] text-4xl font-bold tracking-[-0.04em] text-obsidian sm:text-5xl">
+                <h3 className="mt-5 font-[family-name:var(--font-display)] text-3xl font-bold tracking-[-0.04em] text-obsidian sm:mt-6 sm:text-5xl">
                   {activeCity.name}
                 </h3>
 
@@ -294,11 +295,11 @@ export function LiveDirectoryExplorer({
                   DNO: {activeCity.dnoName}
                 </p>
 
-                <p className="mt-3 text-sm leading-relaxed text-obsidian/80">
+                <p className="mt-2.5 text-sm leading-relaxed text-obsidian/80">
                   {activeCity.dnoNote}
                 </p>
 
-                <div className="mt-5 flex flex-wrap gap-1.5">
+                <div className="mt-4 flex flex-wrap gap-1.5 sm:mt-5">
                   {previewPostcodes.map((pc) => (
                     <span
                       key={pc}
@@ -315,17 +316,17 @@ export function LiveDirectoryExplorer({
                 </div>
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-obsidian/15 pt-6">
+              <div className="mt-6 flex flex-col gap-2.5 border-t border-obsidian/15 pt-5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:pt-6">
                 <Link
                   href={`/ev-charger-installers/${activeCity.slug}`}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-obsidian px-5 text-xs font-bold text-white transition-colors hover:bg-forest"
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-obsidian px-5 text-xs font-bold text-white transition-colors hover:bg-forest sm:w-auto"
                 >
                   <span>Explore {activeCity.name} hub</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-aqua" aria-hidden="true" />
                 </Link>
                 <Link
                   href={`/request-a-quote?notes=${encodeURIComponent(`Location: ${activeCity.name} (${activeCity.dnoName}).`)}`}
-                  className="inline-flex h-11 items-center rounded-full bg-white/85 px-4 text-xs font-bold text-obsidian transition-colors hover:bg-white"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-full bg-white/85 px-4 text-xs font-bold text-obsidian transition-colors hover:bg-white sm:w-auto"
                 >
                   Get {activeCity.name} quotes
                 </Link>
@@ -333,9 +334,9 @@ export function LiveDirectoryExplorer({
             </div>
 
             {/* Right (7 cols): Clean Hairline Editorial Contractor Index */}
-            <div className="flex flex-col justify-between rounded-[26px] border border-border bg-canvas/55 p-6 sm:p-8 lg:col-span-7">
-              <div>
-                <div className="flex items-center justify-between border-b border-border pb-4 text-xs">
+            <div className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-canvas/55 p-4 sm:rounded-[26px] sm:p-7 lg:col-span-7 lg:p-8">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5 text-xs sm:pb-4">
                   <span className="font-bold text-obsidian">
                     Local contractors covering {activeCity.name}
                   </span>
@@ -393,9 +394,9 @@ export function LiveDirectoryExplorer({
                     return (
                       <li
                         key={installer.id}
-                        className="group flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
+                        className="group flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center sm:gap-4 sm:py-5"
                       >
-                        <div className="flex min-w-0 items-center gap-4">
+                        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
                           <Link
                             href={`/installers/${installer.slug}`}
                             aria-label={cleanName}
@@ -410,16 +411,16 @@ export function LiveDirectoryExplorer({
                             />
                           </Link>
 
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <Link
                                 href={`/installers/${installer.slug}`}
-                                className="truncate text-lg font-bold tracking-tight text-obsidian transition-colors group-hover:text-brand"
+                                className="max-w-full truncate text-base font-bold leading-snug tracking-tight text-obsidian transition-colors group-hover:text-brand sm:text-lg"
                               >
                                 {cleanName}
                               </Link>
                               {verified ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-mint/70 px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-mint/70 px-2 py-0.5 text-[10px] font-bold text-obsidian sm:px-2.5 sm:text-[11px]">
                                   <ShieldCheck
                                     className="h-3 w-3 text-teal"
                                     aria-hidden="true"
@@ -427,11 +428,11 @@ export function LiveDirectoryExplorer({
                                   {schemes || "Verified"}
                                 </span>
                               ) : installer.verification.companyClaimed ? (
-                                <span className="rounded-full bg-blush px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
+                                <span className="shrink-0 rounded-full bg-blush px-2 py-0.5 text-[10px] font-bold text-obsidian sm:px-2.5 sm:text-[11px]">
                                   Claimed
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-muted ring-1 ring-border">
+                                <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-border sm:px-2.5 sm:text-[11px]">
                                   Unclaimed
                                 </span>
                               )}
@@ -446,7 +447,7 @@ export function LiveDirectoryExplorer({
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                        <div className="flex shrink-0 items-center justify-between gap-2 pl-15 sm:justify-end sm:pl-0">
                           <CompareToggleButton
                             installer={installer}
                             compact
@@ -455,8 +456,9 @@ export function LiveDirectoryExplorer({
                           <Link
                             href={`/installers/${installer.slug}`}
                             aria-label={`View ${cleanName} profile`}
-                            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-canvas text-obsidian transition-colors group-hover:border-obsidian group-hover:bg-obsidian group-hover:text-aqua"
+                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-bold text-obsidian transition-colors group-hover:border-obsidian group-hover:bg-obsidian group-hover:text-aqua sm:w-9 sm:bg-canvas sm:px-0"
                           >
+                            <span className="sm:hidden">Profile</span>
                             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                           </Link>
                         </div>
