@@ -41,6 +41,7 @@ export function BusinessHeader({ installer }: { installer: InstallerRecord }) {
             name={installer.name}
             monogram={installer.monogram}
             websiteUrl={installer.contact.websiteUrl}
+            email={installer.contact.emailDisplay}
             size="lg"
             tone="light"
           />

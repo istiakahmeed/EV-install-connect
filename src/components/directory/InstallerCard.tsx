@@ -41,6 +41,7 @@ export function InstallerCard({ installer }: { installer: InstallerRecord }) {
               name={cleanName}
               monogram={installer.monogram}
               websiteUrl={installer.contact.websiteUrl}
+              email={installer.contact.emailDisplay}
               size="md"
             />
           </Link>

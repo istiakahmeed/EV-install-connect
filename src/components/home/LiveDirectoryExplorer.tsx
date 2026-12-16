@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { InstallerRecord } from "@/types/installer";
 import { getBrandBySlug } from "@/lib/data/catalog";
+import { CompanyAvatar } from "@/components/directory/CompanyAvatar";
 import { CompareToggleButton } from "@/components/directory/CompareToggleButton";
 import { cn } from "@/lib/utils/cn";
 
@@ -88,8 +89,16 @@ export function LiveDirectoryExplorer({
 
   const cityInstallers = React.useMemo(() => {
     if (!activeCity) return installers.slice(0, 4);
-    return installers
-      .filter((i) => i.citySlug === activeCity.slug)
+    const matches = installers.filter((i) => i.citySlug === activeCity.slug);
+    return [...matches]
+      .sort((a, b) => {
+        const score = (x: InstallerRecord) =>
+          (x.verification.certificationIndependentlyVerified ? 8 : 0) +
+          (x.contact.websiteUrl ? 4 : 0) +
+          (x.contact.emailDisplay ? 2 : 0) +
+          (x.contact.phoneDisplay ? 1 : 0);
+        return score(b) - score(a);
+      })
       .slice(0, 4);
   }, [installers, activeCity]);
 
@@ -389,9 +398,16 @@ export function LiveDirectoryExplorer({
                         <div className="flex min-w-0 items-center gap-4">
                           <Link
                             href={`/installers/${installer.slug}`}
-                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint text-xs font-bold text-obsidian transition-colors group-hover:bg-obsidian group-hover:text-aqua"
+                            aria-label={cleanName}
+                            className="shrink-0 transition-transform group-hover:scale-[1.04]"
                           >
-                            {installer.monogram}
+                            <CompanyAvatar
+                              name={cleanName}
+                              monogram={installer.monogram}
+                              websiteUrl={installer.contact.websiteUrl}
+                              email={installer.contact.emailDisplay}
+                              size="md"
+                            />
                           </Link>
 
                           <div className="min-w-0">

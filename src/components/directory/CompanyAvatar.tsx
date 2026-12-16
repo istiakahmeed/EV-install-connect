@@ -3,36 +3,82 @@
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
-function extractDomain(websiteUrl?: string | null): string | null {
-  if (!websiteUrl) return null;
-  try {
-    const normalized = /^https?:\/\//i.test(websiteUrl.trim())
-      ? websiteUrl.trim()
-      : `https://${websiteUrl.trim()}`;
-    const host = new URL(normalized).hostname.replace(/^www\./i, "");
-    if (!host || !host.includes(".")) return null;
-    // Skip generic directory/social hosts so we only show real company logos
-    const blocked = [
-      "facebook.com",
-      "instagram.com",
-      "linkedin.com",
-      "twitter.com",
-      "x.com",
-      "yell.com",
-      "checkatrade.com",
-      "trustpilot.com",
-    ];
-    if (blocked.some((b) => host === b || host.endsWith(`.${b}`))) return null;
-    return host;
-  } catch {
-    return null;
+const FREE_EMAIL_HOSTS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "hotmail.com",
+  "hotmail.co.uk",
+  "outlook.com",
+  "outlook.co.uk",
+  "live.com",
+  "live.co.uk",
+  "yahoo.com",
+  "yahoo.co.uk",
+  "icloud.com",
+  "me.com",
+  "aol.com",
+  "btinternet.com",
+  "sky.com",
+  "virginmedia.com",
+  "talktalk.net",
+  "ntlworld.com",
+  "protonmail.com",
+  "proton.me",
+]);
+
+function extractDomain(
+  websiteUrl?: string | null,
+  email?: string | null
+): string | null {
+  const blocked = [
+    "facebook.com",
+    "instagram.com",
+    "linkedin.com",
+    "twitter.com",
+    "x.com",
+    "yell.com",
+    "checkatrade.com",
+    "trustpilot.com",
+  ];
+
+  if (websiteUrl) {
+    try {
+      const normalized = /^https?:\/\//i.test(websiteUrl.trim())
+        ? websiteUrl.trim()
+        : `https://${websiteUrl.trim()}`;
+      const host = new URL(normalized).hostname.replace(/^www\./i, "").toLowerCase();
+      if (
+        host &&
+        host.includes(".") &&
+        !blocked.some((b) => host === b || host.endsWith(`.${b}`))
+      ) {
+        return host;
+      }
+    } catch {
+      // fall through to email domain
+    }
   }
+
+  if (email && email.includes("@")) {
+    const host = email.split("@")[1]?.trim().toLowerCase() ?? "";
+    if (
+      host &&
+      host.includes(".") &&
+      !FREE_EMAIL_HOSTS.has(host) &&
+      !blocked.some((b) => host === b || host.endsWith(`.${b}`))
+    ) {
+      return host;
+    }
+  }
+
+  return null;
 }
 
 interface CompanyAvatarProps {
   name: string;
   monogram: string;
   websiteUrl?: string | null;
+  email?: string | null;
   size?: "sm" | "md" | "lg";
   tone?: "dark" | "light";
   className?: string;
@@ -59,11 +105,15 @@ export function CompanyAvatar({
   name,
   monogram,
   websiteUrl,
+  email,
   size = "md",
   tone = "dark",
   className,
 }: CompanyAvatarProps) {
-  const domain = React.useMemo(() => extractDomain(websiteUrl), [websiteUrl]);
+  const domain = React.useMemo(
+    () => extractDomain(websiteUrl, email),
+    [websiteUrl, email]
+  );
   const [failed, setFailed] = React.useState(false);
 
   const showLogo = Boolean(domain) && !failed;
