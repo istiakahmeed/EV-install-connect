@@ -1,7 +1,8 @@
 /**
  * Zero-dependency Google Analytics 4 Data API (v1beta) client.
- * Authenticates via OAuth 2.0 Refresh Token (standard Web Fetch) so it runs identically
- * on Node.js (`next dev` / `next start`) and Cloudflare Workers (`vinext`).
+ * Authenticates via Google Service Account JWT (Web Crypto RS256, never expires)
+ * with optional OAuth 2.0 Refresh Token fallback — runs identically on Node.js
+ * (`next dev` / `next start`) and Cloudflare Workers (`vinext`).
  */
 
 export type AnalyticsRange = "24h" | "7d" | "30d" | "90d";
@@ -72,6 +73,7 @@ export interface AnalyticsUnconfiguredPayload {
   hasClientId: boolean;
   hasClientSecret: boolean;
   hasRefreshToken: boolean;
+  hasServiceAccount?: boolean;
   missing: string[];
 }
 
@@ -89,6 +91,8 @@ interface Ga4RunReportResponse {
     status?: string;
   };
 }
+
+const textEncoder = new TextEncoder();
 
 interface TokenCacheEntry {
   token: string;
@@ -139,34 +143,154 @@ function pickEnv(
 async function readGa4Config() {
   const workersEnv = await readWorkersEnvMap();
   const propertyId = pickEnv(workersEnv, "GA4_PROPERTY_ID");
+  const clientEmail = pickEnv(workersEnv, "GA4_CLIENT_EMAIL");
+  const rawPrivateKey = pickEnv(workersEnv, "GA4_PRIVATE_KEY");
+  const privateKey = rawPrivateKey.replace(/\\n/g, "\n");
   const clientId = pickEnv(workersEnv, "GOOGLE_CLIENT_ID");
   const clientSecret = pickEnv(workersEnv, "GOOGLE_CLIENT_SECRET");
   const refreshToken = pickEnv(workersEnv, "GOOGLE_REFRESH_TOKEN");
   const measurementId = pickEnv(workersEnv, "NEXT_PUBLIC_GA_MEASUREMENT_ID");
 
+  const hasServiceAccount = Boolean(clientEmail && privateKey);
+  const hasOAuth = Boolean(clientId && clientSecret && refreshToken);
+
   const missing: string[] = [];
   if (!propertyId) missing.push("GA4_PROPERTY_ID");
-  if (!clientId) missing.push("GOOGLE_CLIENT_ID");
-  if (!clientSecret) missing.push("GOOGLE_CLIENT_SECRET");
-  if (!refreshToken) missing.push("GOOGLE_REFRESH_TOKEN");
+  if (!hasServiceAccount && !hasOAuth) {
+    if (!clientEmail) missing.push("GA4_CLIENT_EMAIL");
+    if (!privateKey) missing.push("GA4_PRIVATE_KEY");
+  }
 
   return {
     propertyId,
+    clientEmail,
+    privateKey,
     clientId,
     clientSecret,
     refreshToken,
     measurementId,
+    hasServiceAccount,
+    hasOAuth,
     missing,
   };
 }
 
-async function getGoogleAccessToken(
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i] ?? 0);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function stringToBase64Url(input: string): string {
+  return bytesToBase64Url(textEncoder.encode(input));
+}
+
+function pemToArrayBuffer(pem: string): ArrayBuffer {
+  const cleaned = pem
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s+/g, "");
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function getServiceAccountAccessToken(
+  clientEmail: string,
+  privateKeyPem: string
+): Promise<string> {
+  const nowMs = Date.now();
+  const cacheKey = `sa:${clientEmail}:${privateKeyPem.slice(0, 48)}`;
+  if (
+    cachedToken &&
+    cachedToken.cacheKey === cacheKey &&
+    cachedToken.expiresAtMs > nowMs + 60_000
+  ) {
+    return cachedToken.token;
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  const header = stringToBase64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claimSet = stringToBase64Url(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: "https://www.googleapis.com/auth/analytics.readonly",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: nowSec,
+      exp: nowSec + 3600,
+    })
+  );
+
+  const signingInput = `${header}.${claimSet}`;
+  let cryptoKey: CryptoKey;
+  try {
+    cryptoKey = await crypto.subtle.importKey(
+      "pkcs8",
+      pemToArrayBuffer(privateKeyPem),
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+  } catch {
+    throw new Error(
+      "GA4_PRIVATE_KEY could not be parsed as a valid PKCS#8 PEM private key."
+    );
+  }
+
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    textEncoder.encode(signingInput)
+  );
+  const assertion = `${signingInput}.${bytesToBase64Url(new Uint8Array(signature))}`;
+
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+
+  const tokenJson = (await tokenRes.json()) as {
+    access_token?: string;
+    expires_in?: number;
+    error?: string;
+    error_description?: string;
+  };
+
+  if (!tokenRes.ok || !tokenJson.access_token) {
+    throw new Error(
+      tokenJson.error_description ||
+        tokenJson.error ||
+        `Google Service Account token exchange failed (HTTP ${tokenRes.status}).`
+    );
+  }
+
+  const ttlSec =
+    typeof tokenJson.expires_in === "number" ? tokenJson.expires_in : 3600;
+  cachedToken = {
+    token: tokenJson.access_token,
+    expiresAtMs: nowMs + ttlSec * 1000,
+    cacheKey,
+  };
+
+  return tokenJson.access_token;
+}
+
+async function getOAuthRefreshAccessToken(
   clientId: string,
   clientSecret: string,
   refreshToken: string
 ): Promise<string> {
   const nowMs = Date.now();
-  const cacheKey = `${clientId}:${refreshToken.slice(0, 24)}`;
+  const cacheKey = `oauth:${clientId}:${refreshToken.slice(0, 24)}`;
   if (
     cachedToken &&
     cachedToken.cacheKey === cacheKey &&
@@ -201,7 +325,8 @@ async function getGoogleAccessToken(
     );
   }
 
-  const ttlSec = typeof tokenJson.expires_in === "number" ? tokenJson.expires_in : 3600;
+  const ttlSec =
+    typeof tokenJson.expires_in === "number" ? tokenJson.expires_in : 3600;
   cachedToken = {
     token: tokenJson.access_token,
     expiresAtMs: nowMs + ttlSec * 1000,
@@ -365,15 +490,18 @@ export async function fetchGa4AnalyticsDashboard(
       hasClientId: Boolean(config.clientId),
       hasClientSecret: Boolean(config.clientSecret),
       hasRefreshToken: Boolean(config.refreshToken),
+      hasServiceAccount: config.hasServiceAccount,
       missing: config.missing,
     };
   }
 
-  const accessToken = await getGoogleAccessToken(
-    config.clientId,
-    config.clientSecret,
-    config.refreshToken
-  );
+  const accessToken = config.hasServiceAccount
+    ? await getServiceAccountAccessToken(config.clientEmail, config.privateKey)
+    : await getOAuthRefreshAccessToken(
+        config.clientId,
+        config.clientSecret,
+        config.refreshToken
+      );
 
   const { current, previous, timeDimension } = getDateRanges(range);
   const dateRanges = [current];
