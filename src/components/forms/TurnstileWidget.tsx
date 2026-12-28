@@ -72,7 +72,30 @@ export const TurnstileWidget = React.forwardRef<
 
   React.useEffect(() => {
     renderWidget();
+    if (widgetIdRef.current !== null || !SITE_KEY) {
+      return () => {
+        if (widgetIdRef.current !== null && typeof window !== "undefined") {
+          window.turnstile?.remove?.(widgetIdRef.current);
+          widgetIdRef.current = null;
+        }
+      };
+    }
+
+    // Fallback poll in case the Turnstile script finished loading before
+    // this component mounted or after a client-side route transition.
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (window.turnstile && widgetIdRef.current === null) {
+        renderWidget();
+      }
+      if (widgetIdRef.current !== null || attempts >= 40) {
+        window.clearInterval(timer);
+      }
+    }, 150);
+
     return () => {
+      window.clearInterval(timer);
       if (widgetIdRef.current !== null && typeof window !== "undefined") {
         window.turnstile?.remove?.(widgetIdRef.current);
         widgetIdRef.current = null;
@@ -106,6 +129,7 @@ export const TurnstileWidget = React.forwardRef<
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
+        onLoad={renderWidget}
         onReady={renderWidget}
       />
       <div ref={containerRef} />
